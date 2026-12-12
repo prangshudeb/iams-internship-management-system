@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Edit Coordinator{% endblock %}
+{% block content %}
+<style>.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}.pg .card{margin:0}
+.f label{display:block;font-size:calc(13px*var(--fs));font-weight:600;color:#33458f;margin:12px 0 4px}.f input{width:100%}.hint{font-size:calc(12px*var(--fs));color:#8a97b8;margin-top:4px}</style>
+<p><a href="{{ url_for('admin_coordinators') }}">&larr; Back to coordinators</a></p>
+<h2>Edit coordinator &mdash; {{ c.name }}</h2>
+<div class="pg">
+  <div class="card">
+    <h3>Details</h3>
+    <form method="post" class="f" action="{{ url_for('admin_coord_edit', uid=c.id) }}">
+      <label>Full name</label><input name="name" value="{{ form.name }}" required>
+      <label>Email address</label><input name="email" type="email" value="{{ form.email }}" required>
+      <label>Phone number (10 digits)</label><input name="phone" inputmode="numeric" value="{{ form.phone }}" required>
+      <label>Username</label><input name="username" value="{{ form.username }}" required autocomplete="off">
+      <div class="hint">Must be unique across all accounts.</div>
+      <p><button class="btn green">Save changes</button></p>
+    </form>
+  </div>
+  <div class="card">
+    <h3>Reset password</h3>
+    <p class="muted">Use this if the coordinator forgot the password. They will be asked to set a new one at next login.</p>
+    <form method="post" class="f" action="{{ url_for('admin_coord_reset', uid=c.id) }}">
+      <label>New temporary password</label><input name="password" required autocomplete="off">
+      <div class="hint">At least 8 characters, letters and numbers.</div>
+      <p><button class="btn">Set temporary password</button></p>
+    </form>
+  </div>
+</div>
+{% endblock %}

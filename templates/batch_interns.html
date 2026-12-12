@@ -1,0 +1,46 @@
+{% extends "batch_base.html" %}
+{% block tab %}
+<style>
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px}
+.fg label{display:block;font-size:var(--s13);font-weight:600;color:#33458f;margin:10px 0 4px}.fg input{width:100%}
+.note{background:#eef2fc;border-radius:12px;padding:11px 14px;font-size:var(--s13);color:#33458f;line-height:1.55}
+details.card>summary{cursor:pointer;font-weight:700;font-size:var(--s16)}
+</style>
+{% if not frozen %}
+<div class="card">
+  <h3>📥 Upload interns' details (Excel / CSV)</h3>
+  <p class="muted" style="margin-top:0">Columns: Email Address, Name, Father's / Husband's Name, Phone Number (10 Digit), University Roll No,
+    College Name, University Name, Course, Branch, Year, Semester.
+    Re-uploading updates existing interns (matched by Roll No) and keeps details the new file leaves blank.
+    <a href="{{ url_for('template_download') }}">Download template</a></p>
+  <div class="note"><b>College Name</b> and <b>Institute Name</b> mean the same thing &mdash; either heading is accepted. The <b>University</b> is the university the college / institute comes under.
+    If a student studies directly under a University, both are the same: leave the college blank and it is filled from the University name.</div>
+  <form method="post" enctype="multipart/form-data" class="row" style="margin-top:12px">
+    <input type="file" name="file" accept=".xlsx,.xls,.csv" required>
+    <button class="btn">Upload &amp; Save to Database</button>
+  </form>
+</div>
+
+<details class="card" id="add" {{ 'open' if not interns }}>
+  <summary>✍️ Add an intern manually</summary>
+  <form method="post" action="{{ url_for('intern_add', bid=batch.id) }}">
+    {% set form = {} %}{% include "intern_fields.html" %}
+    <p style="margin-bottom:0"><button class="btn green">Add intern</button></p>
+  </form>
+</details>
+{% endif %}
+
+<div class="card">
+  <h3>Interns in this batch ({{ interns|length }})</h3>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Name</th><th>Roll No</th><th>Phone</th><th>Email</th><th>College / Institute</th><th>University</th><th>Course</th><th>Branch</th><th>Year</th><th>Sem</th><th>Sex</th><th>Preferred project</th><th></th></tr>
+    {% for i in interns %}
+    <tr><td>{{ loop.index }}</td><td><b>{{ i.name }}</b></td><td>{{ i.roll_no }}</td><td>{{ i.phone }}</td><td>{{ i.email }}</td>
+      <td>{{ i.college_name or '' }}{% if not i.college_name %}<span class="pill Setup">missing</span>{% endif %}</td><td>{{ i.university_name }}</td><td>{{ i.course }}</td><td>{{ i.branch }}</td>
+      <td>{{ i.year_of_study }}</td><td>{{ i.semester }}</td><td>{{ i.sex or '' }}</td><td>{{ i.preferred_project or '' }}</td>
+      <td>{% if not frozen %}<div class="row" style="flex-wrap:nowrap"><a class="btn sm light" href="{{ url_for('intern_edit', iid=i.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('intern_delete', iid=i.id) }}" onsubmit="return confirm('Remove this intern and all their attendance?')"><button class="btn sm danger">✕</button></form></div>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="14" class="empty">No intern yet. Upload a file or add one manually above.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

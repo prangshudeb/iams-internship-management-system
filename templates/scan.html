@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Mark Attendance{% endblock %}
+{% block content %}
+<div class="card" style="max-width:440px;margin:24px auto">
+{% if state == 'invalid' %}
+  <h2>Invalid QR</h2><p>This QR code is not recognised. Please scan the QR shown by the coordinator.</p>
+{% elif state == 'closed' %}
+  <h2>Attendance closed</h2><p>This QR has expired or attendance has been stopped. Please contact the coordinator.</p>
+{% elif state == 'done' %}
+  <h2 style="color:#1b7f3b">&#10004; {{ 'Already marked' if already else 'Attendance recorded' }}</h2>
+  <p><b>{{ intern.name }}</b><br>Roll No: {{ intern.roll_no }}<br>{{ intern.college_name }}</p>
+  <p class="muted">{{ s.batch_name }} &middot; {{ s.day_date|dmyfull }}<br>Time: {{ when.strftime('%I:%M:%S %p') }}</p>
+{% else %}
+  <h2>Mark your attendance</h2>
+  <p class="muted">{{ s.batch_name }} &middot; {{ s.day_date|dmyfull }}</p>
+  {% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+  <form method="post" class="row" style="flex-direction:column;align-items:stretch">
+    <input name="roll_no" placeholder="University Roll No" required autocomplete="off">
+    <input name="phone" placeholder="Registered phone number (10 digit)" inputmode="numeric" maxlength="14" required>
+    <button class="btn green">Submit Attendance</button>
+  </form>
+{% endif %}
+</div>
+{% endblock %}

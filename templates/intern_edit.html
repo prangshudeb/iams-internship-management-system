@@ -1,0 +1,13 @@
+{% extends "batch_base.html" %}
+{% block tab %}
+<style>.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:4px 14px}
+.fg label{display:block;font-size:var(--s13);font-weight:600;color:#33458f;margin:10px 0 4px}.fg input{width:100%}</style>
+<div class="card">
+  <h3>✏️ Edit intern &mdash; {{ it.name }}</h3>
+  <form method="post">
+    {% include "intern_fields.html" %}
+    <p style="margin-bottom:0" class="row"><button class="btn green">Save changes</button>
+      <a class="btn light" href="{{ url_for('batch_interns', bid=batch.id) }}">Cancel</a></p>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "batch_base.html" %}
+{% block tab %}
+<style>
+.cell{border:0;border-radius:5px;width:34px;height:26px;font-weight:700;cursor:pointer}
+.cell.P{background:#d6f1de;color:#145c2b}.cell.A{background:#fbdcd8;color:#8f2418}
+td.c,th.c{text-align:center}
+</style>
+<div class="card">
+  <h3>Attendance sheet</h3>
+  <p class="muted">Click <b>QR</b> under a day to generate the attendance QR. Interns' scans appear here automatically (refresh the page).
+    You can also click a P/A cell to correct attendance manually.</p>
+  {% if not days %}<p>Select the internship days first (tab 2).</p>{% else %}
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Name</th><th>Roll No</th>
+      {% for d in days %}<th class="c">{{ d.label }}{% if d.is_assessment %}<br><small>ASSESSMENT</small>{% endif %}<br><small>{{ d.day_date|dmy }}</small><br>
+        {% if not frozen %}<a class="btn sm {{ 'green' if d.day_date==today else '' }}" href="{{ url_for('qr_page', did=d.id) }}" target="_blank">QR</a>{% endif %}</th>{% endfor %}
+      <th class="c">Present</th><th class="c">Absent</th><th class="c">%</th></tr>
+    {% for i in interns %}
+    <tr data-total="{{ days|length }}"><td>{{ loop.index }}</td><td>{{ i.name }}</td><td>{{ i.roll_no }}</td>
+      {% for d in days %}{% set p = (i.id, d.id) in marked %}
+      <td class="c"><button class="cell {{ 'P' if p else 'A' }}" data-i="{{ i.id }}" data-d="{{ d.id }}" {{ 'disabled style="cursor:default"' if frozen }}>{{ 'P' if p else 'A' }}</button></td>{% endfor %}
+      <td class="c pre"></td><td class="c abs"></td><td class="c pct"></td></tr>
+    {% endfor %}
+    <tr><th colspan="3">Present on the day</th>{% for d in days %}<th class="c">{{ counts[d.id] }}</th>{% endfor %}<th colspan="3"></th></tr>
+  </table></div>{% endif %}
+</div>
+<script>
+function recalc(tr){
+  const cells = tr.querySelectorAll('.cell'); let p = 0;
+  cells.forEach(c => { if (c.classList.contains('P')) p++; });
+  const t = cells.length;
+  tr.querySelector('.pre').textContent = p;
+  tr.querySelector('.abs').textContent = t - p;
+  tr.querySelector('.pct').textContent = t ? (p/t*100).toFixed(1) : '0';
+}
+document.querySelectorAll('tr[data-total]').forEach(recalc);
+document.querySelectorAll('.cell').forEach(b => b.addEventListener('click', async () => {
+  const r = await fetch('{{ url_for("api_toggle") }}', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({intern_id:+b.dataset.i, day_id:+b.dataset.d})});
+  if (!r.ok) return alert('Could not update');
+  const j = await r.json();
+  b.classList.toggle('P', j.present); b.classList.toggle('A', !j.present);
+  b.textContent = j.present ? 'P' : 'A';
+  recalc(b.closest('tr'));
+}));
+</script>
+{% endblock %}

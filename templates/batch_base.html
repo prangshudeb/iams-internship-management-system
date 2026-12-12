@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<style>.lockbar{border-radius:14px;padding:12px 16px;margin-bottom:14px;font-size:var(--s14);line-height:1.5;background:#ece8ff;color:#3b2a8f;border:1px solid #d6ccff}
+.lockbar.warn{background:#fff3d6;color:#7a5600;border-color:#f3dc9b}.lockbar.note{background:#fdecea;color:#8f2418;border-color:#f5cdc8}</style>
+{% if bh and bh.lock_status == 'locked' %}<div class="lockbar">🔒 <b>This batch is locked{{ ' (previous batch added by the Authority)' if bh.is_archive }}.</b> It is read-only. Only the Authority can reopen or delete it.</div>
+{% elif bh and bh.lock_status == 'requested' %}<div class="lockbar warn">⏳ <b>Lock request sent.</b> The batch is read-only until the Authority responds. You can withdraw the request on the <a href="{{ url_for('batch_lock', bid=batch.id) }}">Lock tab</a>.</div>
+{% elif bh and bh.review_note %}<div class="lockbar note">↩️ <b>Note from the Authority:</b> {{ bh.review_note }}</div>{% endif %}
+<div class="page-head">
+  <div>
+    <a class="muted" href="{{ url_for('dashboard') }}" style="text-decoration:none">&larr; Dashboard</a>
+    <h2 style="margin-top:4px">{{ batch.name }}</h2>
+    {% if bh %}<div class="row" style="gap:8px">
+      <span class="chip">🎓 {{ bh.n_interns }} interns</span><span class="chip">📅 {{ bh.n_days }} days</span>
+      <span class="chip">📝 {{ bh.n_assess }} assessment result{{ '' if bh.n_assess == 1 else 's' }}</span>
+      {% if bh.lock_status != 'open' %}<span class="pill {{ bh.lock_status }}">{{ '🔒 Locked' if bh.lock_status == 'locked' else '⏳ Lock requested' }}</span>{% endif %}
+      {% if bh.is_archive %}<span class="pill archive">📦 Previous batch</span>{% endif %}</div>{% endif %}
+  </div>
+  <a class="btn green" href="{{ url_for('batch_export', bid=batch.id) }}">⬇ Export Excel Report</a>
+</div>
+<div class="tabs">
+  <a class="{{ 'on' if tab=='interns' }}" href="{{ url_for('batch_interns', bid=batch.id) }}">1. Interns</a>
+  <a class="{{ 'on' if tab=='days' }}" href="{{ url_for('batch_days', bid=batch.id) }}">2. Internship Days</a>
+  <a class="{{ 'on' if tab=='attendance' }}" href="{{ url_for('batch_attendance', bid=batch.id) }}">3. Attendance &amp; QR</a>
+  <a class="{{ 'on' if tab=='assessment' }}" href="{{ url_for('batch_assessment', bid=batch.id) }}">4. Assessment</a>
+  <a class="{{ 'on' if tab=='marks' }}" href="{{ url_for('batch_marks', bid=batch.id) }}">5. Marks</a>
+  <a class="{{ 'on' if tab=='lock' }}" href="{{ url_for('batch_lock', bid=batch.id) }}">6. Lock</a>
+</div>
+{% block tab %}{% endblock %}
+{% endblock %}

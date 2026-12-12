@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<style>
+.grid{display:grid;gap:16px;margin-bottom:18px}
+.g-stats{grid-template-columns:repeat(auto-fit,minmax(172px,1fr))}
+.g-2{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.g-eq{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:900px){.g-2,.g-eq{grid-template-columns:1fr}}
+.grid .card{margin:0}
+.stat{display:flex;gap:14px;align-items:center}
+.stat .ic{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font-size:calc(24px*var(--fs));background:#eef2fc;flex:none}
+.stat b{font-size:calc(28px*var(--fs));line-height:1;display:block}
+.stat span{font-size:calc(13px*var(--fs));color:var(--muted)} .stat small{display:block;font-size:calc(12px*var(--fs));color:#8a97b8;margin-top:2px}
+.stat.warn .ic{background:#fdecea}.stat.live .ic{background:#e3f5e8}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.head h3{margin:0}
+.bar{height:9px;background:#e6ebf7;border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#2f4fd0,#4a70ea);border-radius:6px}
+.bar.low i{background:linear-gradient(90deg,#d9534f,#e8806f)} .bar.ok i{background:linear-gradient(90deg,#1b9e4b,#46c274)}
+.sess{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.sess:last-child{border-bottom:0}.sess .info{flex:1;min-width:0}.sess .info b{display:block}
+.pill{display:inline-block;padding:2px 10px;border-radius:20px;font-size:calc(12px*var(--fs));font-weight:700}
+.pill.Ongoing{background:#e3f5e8;color:#145c2b}.pill.Upcoming{background:#e6edf8;color:#2f55d4}
+.pill.Completed{background:#eceff5;color:#5b6aa0}.pill.Setup{background:#fff3d6;color:#8a6200}
+.pill.live{background:#e3f5e8;color:#145c2b}
+.empty{color:#8a97b8;font-size:calc(14px*var(--fs));padding:10px 0}
+.cl{display:grid;grid-template-columns:minmax(0,1.5fr) 2fr 34px;gap:8px;align-items:center;font-size:calc(13px*var(--fs));margin:8px 0}
+.cl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.num,th.num{text-align:center}
+.pct{font-weight:700}.pct.low{color:var(--bad)}.pct.ok{color:var(--ok)}
+#trend svg{width:100%;height:auto;display:block}
+</style>
+
+<div class="page-head">
+  <div><h2>Welcome back, {{ me.name }} 👋</h2><span class="muted">{{ today.strftime('%A, %d %B %Y') }}</span></div>
+  <div class="row"><a class="btn light" href="{{ url_for('guide') }}">📖 User Guide</a><a class="btn" href="#batches" onclick="document.getElementById('nb').focus()">+ New Batch</a></div>
+</div>
+
+<div class="kpis">
+  <div class="kpi" style="--c:#2f55d4"><div class="ic">🗂️</div><b data-count="{{ stats.batches }}">{{ stats.batches }}</b><span>Batches</span><small>{{ stats.ongoing }} ongoing</small></div>
+  <div class="kpi" style="--c:#7b61ff"><div class="ic">🎓</div><b data-count="{{ stats.interns }}">{{ stats.interns }}</b><span>Interns registered</span><small>across all batches</small></div>
+  <div class="kpi" style="--c:#0aa5a5"><div class="ic">📅</div><b>{{ stats.days_done }}<small style="display:inline;font-size:var(--s16)"> / {{ stats.days_total }}</small></b><span>Internship days held</span><small>{{ stats.days_total - stats.days_done }} remaining</small></div>
+  <div class="kpi" style="--c:#2f8f55"><div class="ic">✅</div><b>{{ stats.today_present }}<small style="display:inline;font-size:var(--s16)"> / {{ stats.today_total }}</small></b><span>Present today</span><small>{{ stats.active_qr }} QR session{{ '' if stats.active_qr==1 else 's' }} live</small></div>
+  <div class="kpi" style="--c:#d9534f"><div class="ic">⚠️</div><b data-count="{{ stats.low }}">{{ stats.low }}</b><span>Below {{ low_limit|int }}% attendance</span><small>interns needing attention</small></div>
+  <div class="kpi" style="--c:#f0a020"><div class="ic">📊</div><b>{{ (stats.assess_avg ~ '%') if stats.assess_avg is not none else '–' }}</b><span>Avg. assessment score</span><small>{{ stats.assess_n }} result{{ '' if stats.assess_n == 1 else 's' }} uploaded</small></div>
+  <div class="kpi" style="--c:#8a97b8"><div class="ic">📝</div><b data-count="{{ stats.pending }}">{{ stats.pending }}</b><span>Marks pending</span><small>{{ stats.reports }} reports &middot; {{ stats.absent }} absent &middot; {{ stats.resched }} rescheduled</small></div>
+</div>
+
+<div class="grid g-2">
+  <div class="card">
+    <div class="head"><h3>Today's sessions</h3></div>
+    {% for t in today_items %}
+    <div class="sess">
+      <div class="info">
+        <b>{{ t.batch }} &mdash; {{ t.label }}{% if t.assessment %} (Assessment Day){% endif %}
+          {% if t.active %}<span class="pill live">● QR live</span>{% endif %}</b>
+        <div class="bar {{ 'ok' if t.pct>=75 }}" style="margin:8px 0 4px"><i style="width:{{ t.pct }}%"></i></div>
+        <span class="muted">{{ t.present }} of {{ t.total }} present ({{ t.pct }}%)</span>
+      </div>
+      <a class="btn {{ 'green' if not t.active }} sm" href="{{ url_for('qr_page', did=t.day_id) }}" target="_blank">{{ 'View QR' if t.active else 'Generate QR' }}</a>
+    </div>
+    {% else %}
+    <p class="empty">No internship day is scheduled for today.</p>
+    {% endfor %}
+    {% if upcoming %}
+    <h3 style="margin-top:16px">Coming up</h3>
+    {% for d, bn, lb, asmt in upcoming %}
+    <div class="muted" style="padding:3px 0">{{ d.strftime('%a, %d %b') }} &middot; <b style="color:var(--ink)">{{ bn }}</b> &middot; {{ lb }}{% if asmt %} (Assessment){% endif %}</div>
+    {% endfor %}{% endif %}
+  </div>
+
+  <div class="card">
+    <div class="head"><h3>Interns by college</h3></div>
+    {% set mx = (colleges[0].c if colleges else 1) %}
+    {% for c in colleges %}
+    <div class="cl"><span title="{{ c.college }}">{{ c.college }}</span><div class="bar"><i style="width:{{ (c.c/mx*100)|round }}%"></i></div><b>{{ c.c }}</b></div>
+    {% else %}<p class="empty">Upload interns to see the distribution.</p>{% endfor %}
+  </div>
+</div>
+
+<div class="grid g-eq">
+  <div class="card">
+    <div class="head"><h3>Attendance by day</h3>
+      <select id="trendSel" {{ 'disabled' if not default_trend }}>
+        {% for r in rows if trend[r.id] %}<option value="{{ r.id }}" {{ 'selected' if r.id==default_trend }}>{{ r.name }}</option>{% endfor %}
+      </select></div>
+    <div id="trend">{% if not default_trend %}<p class="empty">Attendance will appear here once a day has been held.</p>{% endif %}</div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h3>Needs attention <span class="muted">(below {{ low_limit|int }}%)</span></h3>{% if low_total > low|length %}<span class="muted">showing {{ low|length }} of {{ low_total }}</span>{% endif %}</div>
+    {% if low %}
+    <div class="scroll"><table>
+      <tr><th>Name</th><th>Roll No</th><th>Batch</th><th class="num">Present</th><th class="num">%</th></tr>
+      {% for l in low %}<tr><td>{{ l.name }}</td><td>{{ l.roll }}</td><td>{{ l.batch }}</td>
+        <td class="num">{{ l.present }}/{{ l.held }}</td><td class="num pct low">{{ l.pct }}%</td></tr>{% endfor %}
+    </table></div>
+    {% else %}<p class="empty">No intern is below the attendance threshold. 🎉</p>{% endif %}
+  </div>
+</div>
+
+{% if resched_list %}
+<div class="card">
+  <div class="head"><h3>🔁 Rescheduled assessments</h3><span class="muted">{{ resched_list|length }} intern(s) waiting</span></div>
+  <div class="scroll"><table>
+    <tr><th>Intern</th><th>Roll No</th><th>Batch</th><th>New date</th><th>Note</th><th></th></tr>
+    {% for r in resched_list %}<tr><td><b>{{ r.name }}</b></td><td>{{ r.roll_no }}</td><td>{{ r.batch }}</td>
+      <td>{{ r.reschedule_date.strftime('%d/%m/%Y') if r.reschedule_date else '—' }}{% if r.reschedule_date and r.reschedule_date < today %} <span class="pill fail">overdue</span>{% endif %}</td>
+      <td>{{ r.status_note or '' }}</td><td><a class="btn sm light" href="{{ url_for('batch_marks', bid=r.bid) }}">Update</a></td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
+
+<div class="card" id="batches">
+  <div class="head"><h3>Batches</h3>
+    <form method="post" action="{{ url_for('batch_new') }}" class="row">
+      <input id="nb" name="name" placeholder="New batch name, e.g. July 2026 - Batch 1" size="34" required>
+      <button class="btn">Create</button></form></div>
+  {% if rows %}
+  <div class="scroll"><table>
+    <tr><th>Batch</th><th>Status</th><th class="num">Interns</th><th class="num">Days held</th><th>Avg. attendance</th>
+        <th class="num">Reports</th><th class="num">Marks pending</th><th></th></tr>
+    {% for b in rows %}
+    <tr>
+      <td><b>{{ b.name }}</b><br><span class="muted">created {{ b.created.strftime('%d/%m/%Y') }}</span></td>
+      <td><span class="pill {{ b.status }}">{{ b.status }}</span>{% if b.lock != 'open' %} <span class="pill {{ b.lock }}">{{ '🔒 Locked' if b.lock == 'locked' else '⏳ Lock requested' }}</span>{% endif %}{% if b.archive %} <span class="pill archive">📦 Previous</span>{% endif %}</td>
+      <td class="num">{{ b.interns }}</td>
+      <td class="num">{{ b.held }} / {{ b.total_days }}</td>
+      <td style="min-width:150px">{% if b.avg is not none %}<div class="bar {{ 'low' if b.avg < low_limit else 'ok' }}"><i style="width:{{ b.avg }}%"></i></div><span class="pct {{ 'low' if b.avg < low_limit else 'ok' }}">{{ b.avg }}%</span>{% else %}<span class="muted">&ndash;</span>{% endif %}</td>
+      <td class="num">{{ b.reports }} / {{ b.interns }}</td>
+      <td class="num">{{ b.pending }}</td>
+      <td><div class="row">
+        <a class="btn sm" href="{{ url_for('batch_attendance', bid=b.id) }}">Open</a>
+        <a class="btn sm green" href="{{ url_for('batch_export', bid=b.id) }}">Export Excel</a>
+        {% if b.lock == 'open' %}<form method="post" action="{{ url_for('batch_delete', bid=b.id) }}" onsubmit="return confirm('Delete this batch and ALL its data?')"><button class="btn sm danger">Delete</button></form>{% endif %}
+      </div></td>
+    </tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No batch yet. Create the first one above. New here? Read the <a href="{{ url_for('guide') }}">User Guide</a>.</p>{% endif %}
+</div>
+
+<div class="card">
+  <div class="head"><h3>Recent attendance activity</h3></div>
+  {% if recent %}
+  <div class="scroll"><table>
+    <tr><th>Time</th><th>Intern</th><th>Roll No</th><th>Batch</th><th>Day</th><th>Via</th></tr>
+    {% for r in recent %}<tr><td>{{ r.marked_at.strftime('%d/%m %I:%M:%S %p') }}</td><td>{{ r.name }}</td><td>{{ r.roll_no }}</td>
+      <td>{{ r.batch }}</td><td>{{ r.day_date|dmy }}</td><td>{{ r.method }}</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No attendance recorded yet.</p>{% endif %}
+</div>
+
+<script>
+const TREND = {{ trend|tojson }};
+function drawTrend(id){
+  const box = document.getElementById('trend'), data = TREND[id] || [];
+  if(!data.length){ box.innerHTML = '<p class="empty">No day has been held yet for this batch.</p>'; return; }
+  const W=600,H=250,L=36,B=46,T=14,R=8, n=data.length, cw=(W-L-R)/n, bw=Math.min(46,cw*0.62);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Attendance percentage by day">`;
+  [0,25,50,75,100].forEach(v=>{ const y=T+(H-T-B)*(1-v/100);
+    s += `<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#e1e8f5"/><text x="${L-6}" y="${y+4}" font-size="11" fill="#8a97b8" text-anchor="end">${v}</text>`; });
+  data.forEach((d,i)=>{ const x=L+cw*i+(cw-bw)/2, h=(H-T-B)*d.pct/100, y=H-B-h, col=d.pct>=75?'#2f8f55':(d.pct>=50?'#2f55d4':'#d9534f');
+    s += `<g><title>${d.label} (${d.date}): ${d.present}/${d.total} present - ${d.pct}%</title><rect x="${x}" y="${y}" width="${bw}" height="${Math.max(h,1)}" rx="4" fill="${col}"/>
+      <text x="${x+bw/2}" y="${y-5}" font-size="11" font-weight="700" fill="#0f1b4d" text-anchor="middle">${Math.round(d.pct)}%</text>
+      <text x="${x+bw/2}" y="${H-B+16}" font-size="11" fill="#5b6aa0" text-anchor="middle">${d.label.replace('Day ','D').replace(' (Assessment)','*')}</text>
+      <text x="${x+bw/2}" y="${H-B+30}" font-size="10" fill="#8a97b8" text-anchor="middle">${d.date.slice(0,5)}</text></g>`; });
+  box.innerHTML = s + '</svg><p class="muted" style="margin:6px 0 0">* Assessment Day &middot; hover a bar for details</p>';
+}
+const sel = document.getElementById('trendSel');
+if(sel && sel.value){ drawTrend(sel.value); sel.addEventListener('change', ()=>drawTrend(sel.value)); }
+{% if stats.active_qr %}setTimeout(()=>location.reload(), 15000);{% endif %}
+</script>
+{% endblock %}
