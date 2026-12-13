@@ -63,10 +63,10 @@ details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin
 
     <section class="sec" id="batch">
       <h2><i>2</i>Create a batch</h2>
-      <p>A batch is one internship programme (for example <code>July 2026 - Batch 1</code>).</p>
+      <p>A batch is one internship programme (for example <code>July 2026 - Batch 1</code>). Point at <b>Batches</b> in the top bar to open <b>Ongoing Batches</b> (running, or waiting to be locked) or <b>Previous Batches</b> (completed and locked). Each batch is shown as a card with its dates, interns, attendance and certificates.</p>
       <ol>
-        <li>Open the <b>Dashboard</b>.</li>
-        <li>In the <b>Batches</b> panel type a name and click <b>Create</b>.</li>
+        <li>In the top bar, point at <b>Batches</b> and choose <b>Ongoing Batches</b>.</li>
+        <li>Type a name in the <b>New batch</b> box and click <b>Create</b>.</li>
         <li>The batch opens with four tabs: <b>Interns, Internship Days, Attendance &amp; QR, Marks</b>, plus the <b>Export Excel Report</b> button.</li>
       </ol>
     </section>
@@ -162,7 +162,7 @@ details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin
         <tr><th>Absent &ndash; no certificate</th><td>The intern did not appear and will <b>not get a certificate</b>. No marks are needed; the Excel report shows <b>Absent</b> in Final Assessment and Total Marks.</td></tr>
       </table>
       <div class="warn"><b>Who gets a certificate?</b> An intern is <b>eligible</b> only if all three are true: they <b>appeared in the assessment</b>, they <b>submitted the project report</b> (tick <i>Report Submitted</i>), and their <b>attendance is at least 75%</b>. Otherwise the intern is <b>not eligible</b> &mdash; <b>unless the Authority allows it</b>.</div>
-      <p><b>Asking for an exception:</b> below the marks table, the <b>Certificate eligibility</b> box lists every intern who is not eligible, with the reasons. Write a reason and click <b>Request</b>. To ask for <b>several interns at once</b>, tick them (or <b>Select all</b>), write one reason in the bar above the table and click <b>Request for selected</b>; <b>Withdraw selected requests</b> cancels the waiting ones. The Authority <b>allows</b> or <b>denies</b> it, and you see the decision and the Authority's note there. You can withdraw a request while it is waiting. Requests can be made until you send the lock request.</p>
+      <p><b>Asking for an exception:</b> below the marks table, the <b>Certificate eligibility</b> box lists every intern who is not eligible, with the reasons. <b>Tick</b> the interns (one or many), write one reason in the bar under the table and click <b>Send request</b>. <b>Withdraw</b> takes back a request that is still waiting. The Authority <b>allows</b> or <b>denies</b> it, and you see the decision and the Authority's note there. You can withdraw a request while it is waiting. Requests can be made until you send the lock request.</p>
       <p>Click <b>Save marks &amp; status</b>. The coloured tag on each row shows the certificate position: <i>Eligible</i>, <i>No certificate</i>, <i>Pending</i> (rescheduled) or <i>Marks missing</i>. <b>Attendance marks</b> (out of 10) are worked out automatically: <code>Present % &times; 10 &divide; 100</code>; Total marks = Attendance + Mini Project + Final Assessment.</p>
     </section>
 
@@ -202,14 +202,13 @@ details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin
     <section class="sec" id="dash">
       <h2><i>11</i>Reading the dashboard</h2>
       <table>
-        <tr><th>Present today</th><td>Interns present today out of those expected in today's sessions.</td></tr>
-        <tr><th>Internship days held</th><td>Days already completed out of all selected days. Today counts once at least one intern is marked.</td></tr>
-        <tr><th>Below {{ low_limit }}% attendance</th><td>Interns under the attendance limit so far. Listed under <b>Needs attention</b>, lowest first.</td></tr>
-        <tr><th>🔒 / ⏳ tags</th><td>Shown beside a batch: <b>Locked</b> (read-only) or <b>Lock requested</b> (waiting for the Authority).</td></tr>
-        <tr><th>Marks pending</th><td>Interns who appeared but whose Mini Project or Final Assessment mark is still empty. Absent and rescheduled interns are shown separately.</td></tr>
-        <tr><th>Avg. assessment score</th><td>Average of the uploaded assessment scores as a percentage.</td></tr>
-        <tr><th>Attendance by day</th><td>Bar chart per batch: green 75% or more, blue 50&ndash;74%, red below 50%.</td></tr>
+        <tr><th>Batches</th><td>All your batches, with how many are ongoing and how many are previous (locked). Click the card to open the list.</td></tr>
+        <tr><th>Interns Registered</th><td>Interns across all your batches.</td></tr>
+        <tr><th>Total Days of Internship</th><td>All internship days selected, and how many are already over.</td></tr>
+        <tr><th>Total Colleges</th><td>Different colleges / institutes your interns come from.</td></tr>
+        <tr><th>Interns Got Certifications</th><td>Interns who qualified for a certificate (appeared, report submitted, attendance 75% or more, or allowed by the Authority) in batches whose assessment is over.</td></tr>
       </table>
+      <p>Below the cards you see today's sessions, rescheduled assessments, attendance by day, interns who need attention and recent activity. The <b>profile menu</b> at the top right gives <b>My Profile</b>, <b>Change Password</b>, <b>User Guide</b> and <b>Logout</b>.</p>
     </section>
 
     <section class="sec" id="faq">

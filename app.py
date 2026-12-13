@@ -97,6 +97,12 @@ def inject_user():
         if ctx["bh"]:
             ctx["bh"]["frozen"] = ctx["bh"]["lock_status"] in FROZEN
     ctx["frozen"] = bool(ctx["bh"] and ctx["bh"]["frozen"])
+    ctx["nav_counts"] = None
+    if u:
+        r = db.query("SELECT SUM(lock_status<>'locked') o, SUM(lock_status='locked') p FROM batches" +
+                     (" WHERE coordinator_id=%s" if u["role"] == "coordinator" else ""),
+                     (u["id"],) if u["role"] == "coordinator" else (), one=True)
+        ctx["nav_counts"] = dict(ongoing=int(r["o"] or 0), previous=int(r["p"] or 0))
     ctx["lock_requests"] = 0
     if u and u["role"] == "superadmin":
         ctx["lock_requests"] = (db.query("SELECT COUNT(*) c FROM batches WHERE lock_status='requested'", one=True)["c"]
@@ -536,7 +542,25 @@ def dashboard():
     return render_template("dashboard.html", rows=rows, stats=stats, today=today, today_items=today_items,
                            upcoming=upcoming, low=low, low_total=low_total, low_limit=LOW_ATT,
                            recent=recent, colleges=colleges, trend=trend, default_trend=default_trend,
-                           resched_list=resched_list)
+                           resched_list=resched_list,
+                           cards=monitor.overview(today, LOW_ATT, assess.PASS_PERCENT, coordinator_id=cid())["stats"])
+
+
+def _batch_rows(kind, coordinator_id=None):
+    d = monitor.overview(date.today(), LOW_ATT, assess.PASS_PERCENT, coordinator_id=coordinator_id)
+    return [r for r in d["batches"] if (r["lock"] == "locked") == (kind == "previous")]
+
+
+@app.route("/batches/ongoing")
+@coordinator_required
+def batches_ongoing():
+    return render_template("batches_list.html", kind="ongoing", rows=_batch_rows("ongoing", cid()), admin=False, today=date.today())
+
+
+@app.route("/batches/previous")
+@coordinator_required
+def batches_previous():
+    return render_template("batches_list.html", kind="previous", rows=_batch_rows("previous", cid()), admin=False, today=date.today())
 
 
 @app.post("/batch/new")
@@ -551,7 +575,7 @@ def batch_new():
         bid, _ = db.execute("INSERT INTO batches (name, coordinator_id) VALUES (%s,%s)", (name, cid()))
         flash("Batch created. Now upload the interns' list.", "ok")
         return redirect(url_for("batch_interns", bid=bid))
-    return redirect(url_for("dashboard"))
+    return redirect(url_for("batches_ongoing"))
 
 
 @app.post("/batch/<int:bid>/delete")
@@ -560,7 +584,7 @@ def batch_delete(bid):
     get_batch(bid, write=True)
     db.execute("DELETE FROM batches WHERE id=%s", (bid,))
     flash("Batch deleted.", "ok")
-    return redirect(url_for("dashboard"))
+    return redirect(url_for("batches_ongoing"))
 
 
 # ------------------------------------------------------------------ interns upload
@@ -787,44 +811,6 @@ def batch_marks(bid):
     return render_template("batch_marks.html", batch=batch, interns=interns, tab="marks", today=date.today(),
                            cs=certs.counts(ev), evm={e["it"]["id"]: e for e in ev}, label=certs.LABEL,
                            min_att=certs.MIN_ATT)
-
-
-def _own_intern(iid):
-    it = db.query("SELECT i.* FROM interns i JOIN batches b ON b.id=i.batch_id WHERE i.id=%s AND b.coordinator_id=%s",
-                  (iid, cid()), one=True)
-    if not it:
-        abort(404)
-    return it
-
-
-@app.post("/intern/<int:iid>/cert/request")
-@coordinator_required
-def cert_request(iid):
-    it = _own_intern(iid)
-    b = get_batch(it["batch_id"], write=True)
-    reason = request.form.get("reason", "").strip()[:500]
-    ev = next((e for e in certs.batch_eval(it["batch_id"]) if e["it"]["id"] == iid), None)
-    if not reason:
-        flash("Please write the reason for asking the Authority to allow the certificate.", "error")
-    elif not ev or ev["state"] != "not_eligible":
-        flash("An exception can be requested only for an intern who is not eligible.", "error")
-    else:
-        db.execute("UPDATE interns SET cert_exception='requested', cert_reason=%s, cert_decision=NULL WHERE id=%s", (reason, iid))
-        audit("cert_requested", b, f"{it['name']} ({it['roll_no']}): {reason}")
-        flash(f"Request sent to the Authority for {it['name']}.", "ok")
-    return redirect(url_for("batch_marks", bid=it["batch_id"]))
-
-
-@app.post("/intern/<int:iid>/cert/cancel")
-@coordinator_required
-def cert_cancel(iid):
-    it = _own_intern(iid)
-    b = get_batch(it["batch_id"], write=True)
-    if it["cert_exception"] == "requested":
-        db.execute("UPDATE interns SET cert_exception=NULL, cert_reason=NULL WHERE id=%s", (iid,))
-        audit("cert_withdrawn", b, f"{it['name']} ({it['roll_no']})")
-        flash("The request was withdrawn.", "ok")
-    return redirect(url_for("batch_marks", bid=it["batch_id"]))
 
 
 def _ids(name="iid"):
@@ -1202,45 +1188,21 @@ def admin_batch_export(bid):
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
-@app.post("/admin/intern/<int:iid>/cert")
+@app.post("/admin/cert/decide")
 @superadmin_required
-def admin_cert_decision(iid):
-    it = db.query("SELECT i.*, b.name AS bname FROM interns i JOIN batches b ON b.id=i.batch_id WHERE i.id=%s", (iid,), one=True)
-    if not it:
-        abort(404)
-    decision = request.form.get("decision", "")
-    note = request.form.get("note", "").strip()[:500]
-    back = request.form.get("next", "")
-    back = back if back.startswith("/") and not back.startswith("//") else url_for("admin_batch", bid=it["batch_id"])
-    if decision not in ("allow", "deny", "revoke") or not note:
-        flash("Please write the reason for your decision.", "error")
-        return redirect(back)
-    new = {"allow": "allowed", "deny": "denied", "revoke": "denied"}[decision]
-    db.execute("UPDATE interns SET cert_exception=%s, cert_decision=%s, cert_decided_at=%s, cert_decided_by=%s WHERE id=%s",
-               (new, note, datetime.now(), g.user["id"], iid))
-    audit({"allow": "cert_allowed", "deny": "cert_denied", "revoke": "cert_revoked"}[decision],
-          dict(id=it["batch_id"], name=it["bname"]), f"{it['name']} ({it['roll_no']}): {note}")
-    flash({"allow": f"A certificate was allowed for {it['name']}.", "deny": f"The request for {it['name']} was declined.",
-           "revoke": f"The permission for {it['name']} was withdrawn."}[decision], "ok")
-    return redirect(back)
-
-
-@app.post("/admin/cert/bulk")
-@superadmin_required
-def admin_cert_bulk():
+def admin_cert_decide():
+    """Approve or decline certificate requests for one or many interns (a reason is optional)."""
     ids = _ids()
     decision = request.form.get("decision", "")
     note = request.form.get("note", "").strip()[:500]
     back = request.form.get("next", "")
     back = back if back.startswith("/") and not back.startswith("//") else url_for("admin_locks")
-    if decision not in ("allow", "deny", "revoke"):
+    if decision not in ("approve", "decline"):
         abort(400)
     if not ids:
         flash("Tick at least one intern first.", "error")
         return redirect(back)
-    if not note:
-        flash("Please write the reason for your decision.", "error")
-        return redirect(back)
+    note = note or ("Approved by the Authority" if decision == "approve" else "Declined by the Authority")
     rows = db.query("SELECT i.id, i.batch_id, i.name, i.roll_no, b.name AS bname FROM interns i JOIN batches b ON b.id=i.batch_id "
                     f"WHERE i.id IN ({','.join(['%s'] * len(ids))})", tuple(ids))
     evs, done, by_batch = {}, [], {}
@@ -1250,22 +1212,23 @@ def admin_cert_bulk():
         e = evs[r["batch_id"]].get(r["id"])
         if not e:
             continue
-        ok = ((decision == "allow" and e["state"] == "not_eligible") or
-              (decision == "deny" and e["state"] == "not_eligible" and e["it"]["cert_exception"] == "requested") or
-              (decision == "revoke" and e["state"] == "allowed"))
+        # approve: anyone who is not eligible.  decline: a waiting request, or a permission given earlier (takes it back)
+        ok = (decision == "approve" and e["state"] == "not_eligible") or \
+             (decision == "decline" and (e["state"] == "allowed" or (e["state"] == "not_eligible" and e["it"]["cert_exception"] == "requested")))
         if ok:
+            r["was_allowed"] = e["state"] == "allowed"
             done.append(r)
             by_batch.setdefault(r["batch_id"], dict(name=r["bname"], rows=[]))["rows"].append(r)
-    new = {"allow": "allowed", "deny": "denied", "revoke": "denied"}[decision]
+    new = "allowed" if decision == "approve" else "denied"
     now = datetime.now()
     db.executemany("UPDATE interns SET cert_exception=%s, cert_decision=%s, cert_decided_at=%s, cert_decided_by=%s WHERE id=%s",
                    [(new, note, now, g.user["id"], r["id"]) for r in done])
     for bid, info in by_batch.items():
-        audit({"allow": "cert_allowed", "deny": "cert_denied", "revoke": "cert_revoked"}[decision], dict(id=bid, name=info["name"]),
-              f"{len(info['rows'])} intern(s) (bulk): {_names(info['rows'])} - {note}")
-    word = {"allow": "allowed", "deny": "declined", "revoke": "withdrawn"}[decision]
+        audit("cert_allowed" if decision == "approve" else "cert_denied", dict(id=bid, name=info["name"]),
+              f"{len(info['rows'])} intern(s): {_names(info['rows'])} - {note}")
     skipped = len(ids) - len(done)
-    flash(f"{len(done)} certificate request(s) {word}." + (f" {skipped} skipped (not in the right state for this action)." if skipped else ""),
+    flash(f"{len(done)} certificate request(s) {'approved' if decision == 'approve' else 'declined'}."
+          + (f" {skipped} skipped (nothing to {'approve' if decision == 'approve' else 'decline'} for them)." if skipped else ""),
           "ok" if done else "error")
     return redirect(back)
 
@@ -1279,15 +1242,19 @@ def admin_batch_certificates(bid):
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
+@app.route("/admin/batches/ongoing")
+@superadmin_required
+def admin_batches_ongoing():
+    return render_template("batches_list.html", kind="ongoing", rows=_batch_rows("ongoing"), admin=True, today=date.today())
+
+
 def _archive_page(form=None):
-    rows = db.query(
-        "SELECT b.id, b.name, b.locked_at, u.name AS coord, (SELECT COUNT(*) FROM interns i WHERE i.batch_id=b.id) AS n, "
-        "(SELECT COUNT(*) FROM internship_days d WHERE d.batch_id=b.id) AS days "
-        "FROM batches b LEFT JOIN users u ON u.id=b.coordinator_id WHERE b.is_archive=1 ORDER BY b.id DESC")
+    rows = _batch_rows("previous")
     coords = db.query("SELECT id, name, username FROM users WHERE role='coordinator' AND is_active=1 ORDER BY name")
     return render_template("admin_archive.html", rows=rows, coords=coords, form=form or {})
 
 
+@app.route("/admin/batches/previous")
 @app.route("/admin/archive")
 @superadmin_required
 def admin_archive():

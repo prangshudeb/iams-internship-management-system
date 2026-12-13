@@ -34,17 +34,15 @@ td.num,th.num{text-align:center}
 
 <div class="page-head">
   <div><h2>Welcome back, {{ me.name }} 👋</h2><span class="muted">{{ today.strftime('%A, %d %B %Y') }}</span></div>
-  <div class="row"><a class="btn light" href="{{ url_for('guide') }}">📖 User Guide</a><a class="btn" href="#batches" onclick="document.getElementById('nb').focus()">+ New Batch</a></div>
+  <div class="row"><a class="btn light" href="{{ url_for('guide') }}">📖 User Guide</a><a class="btn" href="{{ url_for('batches_ongoing') }}#new">+ New Batch</a></div>
 </div>
 
 <div class="kpis">
-  <div class="kpi" style="--c:#2f55d4"><div class="ic">🗂️</div><b data-count="{{ stats.batches }}">{{ stats.batches }}</b><span>Batches</span><small>{{ stats.ongoing }} ongoing</small></div>
-  <div class="kpi" style="--c:#7b61ff"><div class="ic">🎓</div><b data-count="{{ stats.interns }}">{{ stats.interns }}</b><span>Interns registered</span><small>across all batches</small></div>
-  <div class="kpi" style="--c:#0aa5a5"><div class="ic">📅</div><b>{{ stats.days_done }}<small style="display:inline;font-size:var(--s16)"> / {{ stats.days_total }}</small></b><span>Internship days held</span><small>{{ stats.days_total - stats.days_done }} remaining</small></div>
-  <div class="kpi" style="--c:#2f8f55"><div class="ic">✅</div><b>{{ stats.today_present }}<small style="display:inline;font-size:var(--s16)"> / {{ stats.today_total }}</small></b><span>Present today</span><small>{{ stats.active_qr }} QR session{{ '' if stats.active_qr==1 else 's' }} live</small></div>
-  <div class="kpi" style="--c:#d9534f"><div class="ic">⚠️</div><b data-count="{{ stats.low }}">{{ stats.low }}</b><span>Below {{ low_limit|int }}% attendance</span><small>interns needing attention</small></div>
-  <div class="kpi" style="--c:#f0a020"><div class="ic">📊</div><b>{{ (stats.assess_avg ~ '%') if stats.assess_avg is not none else '–' }}</b><span>Avg. assessment score</span><small>{{ stats.assess_n }} result{{ '' if stats.assess_n == 1 else 's' }} uploaded</small></div>
-  <div class="kpi" style="--c:#8a97b8"><div class="ic">📝</div><b data-count="{{ stats.pending }}">{{ stats.pending }}</b><span>Marks pending</span><small>{{ stats.reports }} reports &middot; {{ stats.absent }} absent &middot; {{ stats.resched }} rescheduled</small></div>
+  <a class="kpi" href="{{ url_for('batches_ongoing') }}" style="--c:#2f55d4;text-decoration:none;color:inherit"><div class="ic">🗂️</div><b data-count="{{ cards.batches }}">{{ cards.batches }}</b><span>Batches</span><small>{{ cards.ongoing_batches }} ongoing &middot; {{ cards.previous_batches }} previous</small></a>
+  <div class="kpi" style="--c:#7b61ff"><div class="ic">🎓</div><b data-count="{{ cards.interns }}">{{ cards.interns }}</b><span>Interns Registered</span><small>across all batches</small></div>
+  <div class="kpi" style="--c:#0aa5a5"><div class="ic">📅</div><b data-count="{{ cards.days_total }}">{{ cards.days_total }}</b><span>Total Days of Internship</span><small>{{ cards.days_done }} completed</small></div>
+  <div class="kpi" style="--c:#f0a020"><div class="ic">🏛️</div><b data-count="{{ cards.colleges }}">{{ cards.colleges }}</b><span>Total Colleges</span><small>interns come from</small></div>
+  <div class="kpi" style="--c:#2f8f55"><div class="ic">🏅</div><b data-count="{{ cards.certified }}">{{ cards.certified }}</b><span>Interns Got Certifications</span><small>{{ cards.not_eligible }} not eligible</small></div>
 </div>
 
 <div class="grid g-2">
@@ -111,34 +109,6 @@ td.num,th.num{text-align:center}
   </table></div>
 </div>
 {% endif %}
-
-<div class="card" id="batches">
-  <div class="head"><h3>Batches</h3>
-    <form method="post" action="{{ url_for('batch_new') }}" class="row">
-      <input id="nb" name="name" placeholder="New batch name, e.g. July 2026 - Batch 1" size="34" required>
-      <button class="btn">Create</button></form></div>
-  {% if rows %}
-  <div class="scroll"><table>
-    <tr><th>Batch</th><th>Status</th><th class="num">Interns</th><th class="num">Days held</th><th>Avg. attendance</th>
-        <th class="num">Reports</th><th class="num">Marks pending</th><th></th></tr>
-    {% for b in rows %}
-    <tr>
-      <td><b>{{ b.name }}</b><br><span class="muted">created {{ b.created.strftime('%d/%m/%Y') }}</span></td>
-      <td><span class="pill {{ b.status }}">{{ b.status }}</span>{% if b.lock != 'open' %} <span class="pill {{ b.lock }}">{{ '🔒 Locked' if b.lock == 'locked' else '⏳ Lock requested' }}</span>{% endif %}{% if b.archive %} <span class="pill archive">📦 Previous</span>{% endif %}</td>
-      <td class="num">{{ b.interns }}</td>
-      <td class="num">{{ b.held }} / {{ b.total_days }}</td>
-      <td style="min-width:150px">{% if b.avg is not none %}<div class="bar {{ 'low' if b.avg < low_limit else 'ok' }}"><i style="width:{{ b.avg }}%"></i></div><span class="pct {{ 'low' if b.avg < low_limit else 'ok' }}">{{ b.avg }}%</span>{% else %}<span class="muted">&ndash;</span>{% endif %}</td>
-      <td class="num">{{ b.reports }} / {{ b.interns }}</td>
-      <td class="num">{{ b.pending }}</td>
-      <td><div class="row">
-        <a class="btn sm" href="{{ url_for('batch_attendance', bid=b.id) }}">Open</a>
-        <a class="btn sm green" href="{{ url_for('batch_export', bid=b.id) }}">Export Excel</a>
-        {% if b.lock == 'open' %}<form method="post" action="{{ url_for('batch_delete', bid=b.id) }}" onsubmit="return confirm('Delete this batch and ALL its data?')"><button class="btn sm danger">Delete</button></form>{% endif %}
-      </div></td>
-    </tr>{% endfor %}
-  </table></div>
-  {% else %}<p class="empty">No batch yet. Create the first one above. New here? Read the <a href="{{ url_for('guide') }}">User Guide</a>.</p>{% endif %}
-</div>
 
 <div class="card">
   <div class="head"><h3>Recent attendance activity</h3></div>

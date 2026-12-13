@@ -17,8 +17,8 @@ def _status(ds, today):
     return "Ongoing"
 
 
-def _load(today):
-    """Everything needed, loaded once. Returns a dict of lookups."""
+def _load(today, coordinator_id=None):
+    """Everything needed, loaded once. Returns a dict of lookups (optionally only one coordinator's batches)."""
     L = {}
     L["batches"] = db.query("SELECT b.id, b.name, b.coordinator_id, b.created_at, b.is_archive, b.lock_status, b.locked_at, "
                             "b.lock_requested_at, b.lock_note, b.certs_distributed_on, b.review_note, u.name AS coord, "
@@ -49,6 +49,12 @@ def _load(today):
     def held(bid):
         return [d for d in days.get(bid, []) if d["day_date"] < today or (d["day_date"] == today and by_day.get(d["id"], 0) > 0)]
     L["held"] = held
+    if coordinator_id:      # a coordinator only ever sees their own batches
+        ids = {b["id"] for b in L["batches"] if b["coordinator_id"] == coordinator_id}
+        L["batches"] = [b for b in L["batches"] if b["id"] in ids]
+        L["days"] = defaultdict(list, {k: v for k, v in days.items() if k in ids})
+        L["interns"] = [i for i in L["interns"] if i["batch_id"] in ids]
+        L["assess"] = [a for a in L["assess"] if a["batch_id"] in ids]
     return L
 
 
@@ -56,8 +62,8 @@ def _pct(score, mx):
     return None if score is None or not mx else float(score) / float(mx) * 100
 
 
-def overview(today, low_limit, pass_pct):
-    L = _load(today)
+def overview(today, low_limit, pass_pct, coordinator_id=None):
+    L = _load(today, coordinator_id)
     held, days, by_day, sets = L["held"], L["days"], L["att_by_day"], L["att_sets"]
     interns_by_batch = defaultdict(list)
     for i in L["interns"]:
@@ -80,9 +86,11 @@ def overview(today, low_limit, pass_pct):
         for d in h:
             timeline[d["day_date"]][0] += by_day.get(d["id"], 0)
             timeline[d["day_date"]][1] += n
+        bc = Counter()
         for i in ints:
             e = certs.evaluate(i, len(sets.get(i["id"], set()) & hid), len(hid))
             ev_all.append(e)
+            bc[e["state"]] += 1
             if i["cert_exception"] == "requested" and e["state"] == "not_eligible":
                 exc_requests += 1
         if hid:
@@ -96,6 +104,8 @@ def overview(today, low_limit, pass_pct):
         rows.append(dict(id=b["id"], name=b["name"], coord=b["coord"] or "(unassigned)", coord_id=b["coordinator_id"],
                          status=_status(ds, today), interns=n, days=len(ds), held=len(h),
                          lock=b["lock_status"], archive=bool(b["is_archive"]),
+                         first_day=ds[0]["day_date"] if ds else None, last_day=ds[-1]["day_date"] if ds else None,
+                         will_get=bc["eligible"] + bc["allowed"], not_eligible=bc["not_eligible"], pending_marks=bc["pending"],
                          avg=round(present / expected * 100, 1) if expected else None,
                          submitted=len(assess_by_batch.get(b["id"], [])),
                          score=round(sum(pcts) / len(pcts), 1) if pcts else None,
@@ -104,7 +114,7 @@ def overview(today, low_limit, pass_pct):
 
     # ---- coordinators
     coords = []
-    for u in db.query("SELECT id, name, username, is_active, last_login FROM users WHERE role='coordinator' ORDER BY name"):
+    for u in ([] if coordinator_id else db.query("SELECT id, name, username, is_active, last_login FROM users WHERE role='coordinator' ORDER BY name")):
         mine = [r for r in rows if r["coord_id"] == u["id"]]
         exp = sum(r["interns"] * r["held"] for r in mine)
         pre = sum(r["avg"] / 100 * r["interns"] * r["held"] for r in mine if r["avg"] is not None)
@@ -134,6 +144,8 @@ def overview(today, low_limit, pass_pct):
           for d, v in sorted(timeline.items())][-20:]
     sc_all = all_pcts
     status_counts = Counter(r["status"] for r in rows)
+    # "got a certificate" = eligible (or allowed by the Authority) in a batch whose assessment is over
+    certified = sum(r["will_get"] for r in rows if r["status"] == "Completed" or r["lock"] != "open" or r["archive"])
     stats = dict(
         coordinators=len(coords), coordinators_active=sum(1 for c in coords if c["active"]),
         batches=len(rows), ongoing=status_counts.get("Ongoing", 0), upcoming=status_counts.get("Upcoming", 0),
@@ -146,7 +158,8 @@ def overview(today, low_limit, pass_pct):
         pass_rate=round(sum(1 for p in sc_all if p >= pass_pct) / len(sc_all) * 100) if sc_all else None,
         reports=sum(1 for a in L["assess"] if a["report_link"]),
         locked=sum(1 for r in rows if r["lock"] == "locked"), requests=sum(1 for r in rows if r["lock"] == "requested"),
-        archived=sum(1 for r in rows if r["archive"]),
+        archived=sum(1 for r in rows if r["archive"]), certified=certified,
+        ongoing_batches=sum(1 for r in rows if r["lock"] != "locked"), previous_batches=sum(1 for r in rows if r["lock"] == "locked"),
         eligible=sum(1 for e in ev_all if e["state"] in ("eligible", "allowed")),
         allowed=sum(1 for e in ev_all if e["state"] == "allowed"),
         not_eligible=sum(1 for e in ev_all if e["state"] == "not_eligible"),

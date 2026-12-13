@@ -68,31 +68,29 @@
   </table></div>
 </div>
 <div class="card">
-  <h3>🎓 Certificate decisions</h3>
-  <p class="muted" style="margin-top:0">An intern gets a certificate only after appearing in the assessment, submitting the project report and reaching {{ min_att|int }}% attendance. For anyone else you can <b>allow</b> a certificate (with a reason). Tick several interns to decide for all of them at once. Your decision stays on record and can be withdrawn.</p>
+  <h3>🎓 Certificates</h3>
+  <p class="muted" style="margin-top:0">A certificate needs: appeared in the assessment &bull; project report submitted &bull; attendance of at least {{ min_att|int }}%.
+    You can <b>approve</b> an exception for anyone who is not eligible, or <b>decline</b> a request (declining someone already approved takes the permission back).</p>
   {% set list = d.interns|selectattr('state', 'in', ['not_eligible', 'allowed'])|list %}
   {% if list %}
-  <form id="bulkDecide" method="post" action="{{ url_for('admin_cert_bulk') }}"><input type="hidden" name="next" value="{{ url_for('admin_batch', bid=b.id) }}"></form>
-  <div class="bulkbar">
-    <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" class="pickall" data-pickall="dec"> Select all</label>
-    <span class="cnt" id="cnt-dec">0 selected</span>
-    <input type="text" form="bulkDecide" name="note" maxlength="500" placeholder="One reason for all selected (required)">
-    <button form="bulkDecide" name="decision" value="allow" class="btn sm green" onclick="return confirm('Allow a certificate for all selected interns?')">Allow selected</button>
-    <button form="bulkDecide" name="decision" value="deny" class="btn sm danger" onclick="return confirm('Decline the requests of all selected interns?')">Decline selected</button>
-    <button form="bulkDecide" name="decision" value="revoke" class="btn sm light" onclick="return confirm('Withdraw the permission of all selected interns?')">Withdraw selected</button>
-  </div>
-  <div class="scroll"><table>
-    <tr><th style="width:34px"></th><th>Intern</th><th>Attendance</th><th>Why not eligible</th><th>Coordinator</th><th>Status</th><th>Your decision</th></tr>
-    {% for r in list %}<tr><td><input type="checkbox" class="pick" data-grp="dec" name="iid" value="{{ r.iid }}" form="bulkDecide"></td><td><b>{{ r.name }}</b><br><span class="muted">{{ r.roll }}</span></td><td>{{ (r.pct ~ '%') if r.pct is not none else '–' }}</td>
-      <td>{% for x in r.reasons %}<div>&bull; {{ x }}</div>{% endfor %}</td>
-      <td>{{ r.cert_reason or '' }}{% if r.cert_exception == 'requested' %} <span class="pill requested">request</span>{% endif %}</td>
-      <td>{% if r.state == 'allowed' %}<span class="pill pass">Allowed</span>{% elif r.cert_exception == 'denied' %}<span class="pill fail">Declined</span>{% else %}<span class="pill fail">Not eligible</span>{% endif %}
-        {% if r.cert_decision %}<div class="muted">{{ r.cert_decision }}</div>{% endif %}</td>
-      <td><form method="post" action="{{ url_for('admin_cert_decision', iid=r.iid) }}" class="row" style="flex-wrap:nowrap">
-        <input name="note" placeholder="Your reason" required maxlength="500" style="width:170px">
-        {% if r.state == 'allowed' %}<button name="decision" value="revoke" class="btn sm danger">Withdraw</button>
-        {% else %}<button name="decision" value="allow" class="btn sm green">Allow</button>{% if r.cert_exception == 'requested' %}<button name="decision" value="deny" class="btn sm danger">Decline</button>{% endif %}{% endif %}</form></td></tr>{% endfor %}
-  </table></div>{% else %}<p class="empty">Everyone is eligible, or still pending.</p>{% endif %}
+  <form method="post" action="{{ url_for('admin_cert_decide') }}">
+    <input type="hidden" name="next" value="{{ url_for('admin_batch', bid=b.id) }}">
+    <div class="scroll"><table>
+      <tr><th style="width:34px"><input type="checkbox" class="pickall" data-pickall="dec" title="Select all"></th><th>Intern</th><th>Attendance</th><th>Why not eligible</th><th>Coordinator's reason</th><th>Status</th></tr>
+      {% for r in list %}<tr><td><input type="checkbox" class="pick" data-grp="dec" name="iid" value="{{ r.iid }}"></td>
+        <td><b>{{ r.name }}</b><br><span class="muted">{{ r.roll }}</span></td><td>{{ (r.pct ~ '%') if r.pct is not none else '–' }}</td>
+        <td>{% for x in r.reasons %}<div>&bull; {{ x }}</div>{% endfor %}</td><td>{{ r.cert_reason or '' }}</td>
+        <td>{% if r.state == 'allowed' %}<span class="pill pass">Approved</span>{% elif r.cert_exception == 'requested' %}<span class="pill requested">Waiting for you</span>{% elif r.cert_exception == 'denied' %}<span class="pill fail">Declined</span>{% else %}<span class="pill fail">Not eligible</span>{% endif %}
+          {% if r.cert_decision %}<div class="muted">{{ r.cert_decision }}</div>{% endif %}</td></tr>{% endfor %}
+    </table></div>
+    <div class="bulkbar" style="margin:12px 0 0">
+      <span class="cnt" id="cnt-dec">0 selected</span>
+      <input type="text" name="note" maxlength="500" placeholder="Reason (optional)">
+      <button name="decision" value="approve" class="btn sm green">Approve</button>
+      <button name="decision" value="decline" class="btn sm danger">Decline</button>
+    </div>
+  </form>
+  {% else %}<p class="empty">Everyone is eligible, or still pending.</p>{% endif %}
 </div>
 <div class="card dz" style="border-color:#f5cdc8">
   <h3>Delete this batch</h3>

@@ -15,19 +15,16 @@
 
 <div class="hero">
   <div><h2>Programme Monitoring</h2><p>{{ st.interns }} interns across {{ st.batches }} batch{{ '' if st.batches == 1 else 'es' }} &middot; {{ st.coordinators_active }} active coordinator{{ '' if st.coordinators_active == 1 else 's' }} &middot; {{ st.colleges }} colleges</p></div>
-  <div class="row"><a class="btn" href="{{ url_for('admin_archive') }}">📦 Add previous batch</a><a class="btn" href="{{ url_for('admin_coordinators') }}">👥 Manage coordinators</a></div>
+  <div class="row"><a class="btn" href="{{ url_for('admin_archive') }}#add">📦 Add previous batch</a><a class="btn" href="{{ url_for('admin_coordinators') }}">👥 Manage coordinators</a></div>
 </div>
 
 <div class="kpis">
-  <div class="kpi" style="--c:#2f55d4"><div class="ic">🗂️</div><b data-count="{{ st.batches }}">{{ st.batches }}</b><span>Batches</span><small>{{ st.ongoing }} ongoing &middot; {{ st.upcoming }} upcoming &middot; {{ st.completed }} done</small></div>
-  <div class="kpi" style="--c:#7b61ff"><div class="ic">🎓</div><b data-count="{{ st.interns }}">{{ st.interns }}</b><span>Interns</span><small>from {{ st.colleges }} colleges</small></div>
-  <div class="kpi" style="--c:#0aa5a5"><div class="ic">📅</div><b>{{ st.days_done }}<small style="display:inline;font-size:var(--s16)"> / {{ st.days_total }}</small></b><span>Internship days held</span><small>{{ st.days_total - st.days_done }} remaining</small></div>
-  <div class="kpi" style="--c:#2f8f55"><div class="ic">✅</div><b>{% if st.attendance is not none %}<span data-count="{{ st.attendance }}" data-dec="1" style="font-size:inherit;color:inherit">{{ st.attendance }}</span>%{% else %}–{% endif %}</b><span>Overall attendance</span><small>all batches, days held</small></div>
-  <div class="kpi" style="--c:#f0a020"><div class="ic">📊</div><b>{% if st.score is not none %}<span data-count="{{ st.score }}" data-dec="1" style="font-size:inherit;color:inherit">{{ st.score }}</span>%{% else %}–{% endif %}</b><span>Avg. assessment score</span><small>{{ st.submitted }} results &middot; pass rate {{ st.pass_rate if st.pass_rate is not none else '–' }}{{ '%' if st.pass_rate is not none }}</small></div>
-  <div class="kpi" style="--c:#1b7f3b"><div class="ic">🎓</div><b data-count="{{ st.eligible }}">{{ st.eligible }}</b><span>Will get certificates</span><small>{{ st.not_eligible }} not eligible &middot; {{ st.allowed }} allowed by you{% if st.exc_requests %} &middot; <a href="{{ url_for('admin_locks') }}">{{ st.exc_requests }} request(s)</a>{% endif %}</small></div>
-  <div class="kpi" style="--c:#4b2fb3"><div class="ic">🔒</div><b data-count="{{ st.locked }}">{{ st.locked }}</b><span>Locked batches</span><small>{{ st.archived }} previous batch{{ '' if st.archived == 1 else 'es' }} added</small></div>
-  <div class="kpi" style="--c:#f0a020"><div class="ic">⏳</div><b data-count="{{ st.requests }}">{{ st.requests }}</b><span>Lock requests</span><small>{% if st.requests %}<a href="{{ url_for('admin_locks') }}">review now</a>{% else %}nothing waiting{% endif %}</small></div>
-  <div class="kpi" style="--c:#d9534f"><div class="ic">📡</div><b>{{ st.today_present }}<small style="display:inline;font-size:var(--s16)"> / {{ st.today_total }}</small></b><span>Present today</span><small>{{ st.live }} QR session{{ '' if st.live == 1 else 's' }} live</small></div>
+  <a class="kpi" href="{{ url_for('admin_batches_ongoing') }}" style="--c:#2f55d4;text-decoration:none;color:inherit"><div class="ic">🗂️</div><b data-count="{{ st.batches }}">{{ st.batches }}</b><span>Batches</span><small>{{ st.ongoing_batches }} ongoing &middot; {{ st.previous_batches }} previous</small></a>
+  <div class="kpi" style="--c:#7b61ff"><div class="ic">🎓</div><b data-count="{{ st.interns }}">{{ st.interns }}</b><span>Interns Registered</span><small>across all batches</small></div>
+  <div class="kpi" style="--c:#0aa5a5"><div class="ic">📅</div><b data-count="{{ st.days_total }}">{{ st.days_total }}</b><span>Total Days of Internship</span><small>{{ st.days_done }} completed</small></div>
+  <div class="kpi" style="--c:#f0a020"><div class="ic">🏛️</div><b data-count="{{ st.colleges }}">{{ st.colleges }}</b><span>Total Colleges</span><small>interns come from</small></div>
+  <div class="kpi" style="--c:#2f8f55"><div class="ic">🏅</div><b data-count="{{ st.certified }}">{{ st.certified }}</b><span>Interns Got Certifications</span><small>{{ st.not_eligible }} not eligible &middot; {{ st.allowed }} allowed by you</small></div>
+  <a class="kpi" href="{{ url_for('admin_archive') }}" style="--c:#4b2fb3;text-decoration:none;color:inherit"><div class="ic">🔒</div><b data-count="{{ st.locked }}">{{ st.locked }}</b><span>Locked Batches</span><small>{% if st.requests %}{{ st.requests }} lock request(s) waiting{% else %}no lock request waiting{% endif %}</small></a>
 </div>
 
 <div class="g2">
@@ -51,23 +48,6 @@
   <div class="card"><h3>Attendance trend</h3><div id="timeline"></div><p class="muted" style="margin:4px 0 0">Daily attendance % across all running batches.</p></div>
   <div class="card"><h3>Attendance by batch</h3><div id="bybatch"></div></div>
   <div class="card"><h3>Assessment score distribution</h3><div id="hist"></div></div>
-</div>
-
-<div class="card">
-  <h3>All batches <span class="muted">(read-only)</span></h3>
-  {% if d.batches %}
-  <div class="scroll"><table>
-    <tr><th>Batch</th><th>Coordinator</th><th>Status</th><th>Lock</th><th>Interns</th><th>Days held</th><th>Attendance</th><th>Assessments</th><th>Avg. score</th><th>Pass</th><th></th></tr>
-    {% for b in d.batches %}
-    <tr><td><b>{{ b.name }}</b></td><td>{{ b.coord }}</td><td><span class="pill {{ b.status }}">{{ b.status }}</span></td>
-      <td>{% if b.lock == 'locked' %}<span class="pill locked">🔒 Locked</span>{% elif b.lock == 'requested' %}<span class="pill requested">⏳ Requested</span>{% else %}<span class="muted">open</span>{% endif %}{% if b.archive %} <span class="pill archive">📦</span>{% endif %}</td>
-      <td>{{ b.interns }}</td><td>{{ b.held }} / {{ b.days }}</td>
-      <td style="min-width:130px">{% if b.avg is not none %}<div class="bar {{ 'ok' if b.avg >= low_limit else 'low' }}"><i style="width:{{ b.avg }}%"></i></div><b>{{ b.avg }}%</b>{% else %}<span class="muted">–</span>{% endif %}</td>
-      <td>{{ b.submitted }} / {{ b.interns }}</td><td>{{ (b.score ~ '%') if b.score is not none else '–' }}</td><td>{{ (b.pass_rate ~ '%') if b.pass_rate is not none else '–' }}</td>
-      <td><a class="btn sm light" href="{{ url_for('admin_batch', bid=b.id) }}">View</a></td></tr>
-    {% endfor %}
-  </table></div>
-  {% else %}<p class="empty">No batch has been created yet.</p>{% endif %}
 </div>
 
 <div class="card">

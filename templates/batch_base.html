@@ -7,7 +7,7 @@
 {% elif bh and bh.review_note %}<div class="lockbar note">↩️ <b>Note from the Authority:</b> {{ bh.review_note }}</div>{% endif %}
 <div class="page-head">
   <div>
-    <a class="muted" href="{{ url_for('dashboard') }}" style="text-decoration:none">&larr; Dashboard</a>
+    {% if bh and bh.lock_status == 'locked' %}<a class="muted" href="{{ url_for('batches_previous') }}" style="text-decoration:none">&larr; Previous Batches</a>{% else %}<a class="muted" href="{{ url_for('batches_ongoing') }}" style="text-decoration:none">&larr; Ongoing Batches</a>{% endif %}
     <h2 style="margin-top:4px">{{ batch.name }}</h2>
     {% if bh %}<div class="row" style="gap:8px">
       <span class="chip">🎓 {{ bh.n_interns }} interns</span><span class="chip">📅 {{ bh.n_days }} days</span>

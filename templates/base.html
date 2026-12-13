@@ -68,7 +68,7 @@ tr:last-child td{border-bottom:0}
 .chip{display:inline-flex;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:4px 12px;font-size:var(--s13);color:#33458f;font-weight:600}
 .empty{color:#8a97b8;font-size:var(--s14);padding:10px 0}
 .kpis{display:grid;gap:14px;margin-bottom:18px;grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
-.kpi{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:.2s}
+.kpi{display:block;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);position:relative;overflow:hidden;transition:.2s}
 .kpi:hover{transform:translateY(-2px)}.kpi:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,#2f55d4)}
 .kpi .ic{position:absolute;right:14px;top:12px;font-size:var(--s22);opacity:.9}
 .kpi b{display:block;font-size:var(--s30);line-height:1.1;letter-spacing:-.02em}.kpi span{font-size:var(--s13);color:var(--muted);font-weight:600}.kpi small{display:block;font-size:var(--s12);color:#8a97b8;margin-top:3px}
@@ -78,6 +78,19 @@ tr:last-child td{border-bottom:0}
 .bulkbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:#f3f6fd;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
 .bulkbar input[type=text]{flex:1;min-width:220px}.bulkbar .cnt{font-size:var(--s13);color:var(--muted);font-weight:600}
 input.pick,input.pickall{width:17px;height:17px;accent-color:var(--blue);cursor:pointer}
+.dd{position:relative}
+.dd-menu{display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:290px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 40px rgba(15,27,77,.16);padding:8px;z-index:60}
+.dd.right .dd-menu{left:auto;right:0}
+.dd-menu:before{content:"";position:absolute;left:0;right:0;top:-8px;height:8px}
+.dd:hover>.dd-menu,.dd:focus-within>.dd-menu,.dd.open>.dd-menu{display:block;animation:rise .15s ease both}
+.dd-menu a{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:11px;color:var(--ink);text-decoration:none;font-size:var(--s14);margin:0}
+.dd-menu a:hover{background:#eef2fc}.dd-menu a b{font-weight:600}
+.dd-menu small{display:block;color:var(--muted);font-size:var(--s12);font-weight:400;line-height:1.35}
+.dd-menu a em{margin-left:auto;font-style:normal;background:#e4ebff;color:var(--blue);border-radius:10px;padding:1px 9px;font-size:var(--s12);font-weight:700}
+.dd-menu .di{font-size:var(--s18);width:24px;text-align:center}.dd-menu hr{border:0;border-top:1px solid var(--line);margin:6px 2px}
+.dd-head{display:flex;gap:12px;align-items:center;padding:8px 12px 6px}.dd-head b{display:block}
+.avatar.big{width:42px;height:42px;font-size:var(--s16)}.car{font-size:var(--s11);opacity:.7;margin-left:3px}
+.who .car{margin-left:2px}
 @media print{header,.topbar,.noprint,.sitefoot{display:none!important}}
 @media(max-width:700px){header{padding:10px 14px}main{padding:0 12px}.who span.t{display:none}}
 </style>
@@ -86,19 +99,42 @@ input.pick,input.pickall{width:17px;height:17px;accent-color:var(--blue);cursor:
 <div class="topbar"></div>
 <header>
   <a class="brand" href="{{ url_for('home') }}"><b>I<span>AM</span>S</b><small>Internship Attendance Management System</small></a>
-  {% if me %}{% set ep = request.endpoint or '' %}<nav>
-    {% if me.role == 'coordinator' %}
-      <a class="nl {{ 'on' if ep == 'dashboard' or ep.startswith('batch') or ep.startswith('assessment') or ep.startswith('qr') }}" href="{{ url_for('dashboard') }}">Dashboard</a>
-      <a class="nl {{ 'on' if ep == 'guide' }}" href="{{ url_for('guide') }}">User Guide</a>
-    {% else %}
-      <a class="nl {{ 'on' if ep in ('admin_home','admin_batch') }}" href="{{ url_for('admin_home') }}">Dashboard</a>
+  {% if me %}{% set ep = request.endpoint or '' %}{% set adm = me.role == 'superadmin' %}<nav>
+    <a class="nl {{ 'on' if ep in ('dashboard', 'admin_home') }}" href="{{ url_for('admin_home' if adm else 'dashboard') }}">Dashboard</a>
+    <div class="dd">
+      <a class="nl dd-t {{ 'on' if (ep.startswith('batch') or ep.startswith('assessment') or ep.startswith('qr') or ep in ('admin_batch', 'admin_archive', 'admin_archive_new', 'admin_batches_ongoing')) }}"
+         href="{{ url_for('admin_batches_ongoing' if adm else 'batches_ongoing') }}">Batches <span class="car">▾</span></a>
+      <div class="dd-menu">
+        <a href="{{ url_for('admin_batches_ongoing' if adm else 'batches_ongoing') }}"><span class="di">🟢</span><span><b>Ongoing Batches</b><small>Running, or waiting to be locked</small></span><em>{{ nav_counts.ongoing if nav_counts else 0 }}</em></a>
+        <a href="{{ url_for('admin_archive' if adm else 'batches_previous') }}"><span class="di">📦</span><span><b>Previous Batches</b><small>Completed and locked</small></span><em>{{ nav_counts.previous if nav_counts else 0 }}</em></a>
+      </div>
+    </div>
+    {% if adm %}
       <a class="nl {{ 'on' if ep == 'admin_locks' }}" href="{{ url_for('admin_locks') }}">Requests{% if lock_requests %} <span class="badge">{{ lock_requests }}</span>{% endif %}</a>
-      <a class="nl {{ 'on' if ep.startswith('admin_archive') }}" href="{{ url_for('admin_archive') }}">Previous batches</a>
       <a class="nl {{ 'on' if ep.startswith('admin_coord') }}" href="{{ url_for('admin_coordinators') }}">Coordinators</a>
+    {% else %}
+      <a class="nl {{ 'on' if ep == 'guide' }}" href="{{ url_for('guide') }}">User Guide</a>
     {% endif %}
-    <a class="who" href="{{ url_for('profile') }}"><span class="avatar">{{ (me.name.split()|map('first')|join(''))[:2]|upper }}</span>
-      <span class="t"><b>{{ me.name }}</b><small>{{ 'Authority' if me.role == 'superadmin' else 'Coordinator' }}</small></span></a>
-    <a class="nl out" href="{{ url_for('logout') }}">Logout</a>
+    <div class="dd right">
+      <a class="who dd-t" href="{{ url_for('profile') }}"><span class="avatar">{{ (me.name.split()|map('first')|join(''))[:2]|upper }}</span>
+        <span class="t"><b>{{ me.name }}</b><small>{{ 'Authority' if adm else 'Coordinator' }}</small></span><span class="car">▾</span></a>
+      <div class="dd-menu">
+        <div class="dd-head"><span class="avatar big">{{ (me.name.split()|map('first')|join(''))[:2]|upper }}</span>
+          <span><b>{{ me.name }}</b><small>@{{ me.username }} &middot; {{ 'Authority' if adm else 'Coordinator' }}</small>
+            {% if me.last_login %}<small>Last login {{ me.last_login.strftime('%d/%m/%Y %I:%M %p') }}</small>{% endif %}</span></div>
+        <hr>
+        <a href="{{ url_for('profile') }}"><span class="di">👤</span><span><b>My Profile</b><small>Name, email, phone, username</small></span></a>
+        <a href="{{ url_for('profile') }}#pw"><span class="di">🔑</span><span><b>Change Password</b></span></a>
+        {% if adm %}
+        <a href="{{ url_for('admin_locks') }}#log"><span class="di">🗒️</span><span><b>Activity Log</b><small>Who did what, and when</small></span></a>
+        <a href="{{ url_for('admin_coordinators') }}"><span class="di">👥</span><span><b>Manage Coordinators</b></span></a>
+        {% else %}
+        <a href="{{ url_for('guide') }}"><span class="di">📖</span><span><b>User Guide</b><small>Step-by-step help</small></span></a>
+        {% endif %}
+        <hr>
+        <a href="{{ url_for('logout') }}" style="color:var(--bad)"><span class="di">🚪</span><span><b>Logout</b></span></a>
+      </div>
+    </div>
   </nav>{% endif %}
 </header>
 <main>
@@ -114,6 +150,12 @@ document.querySelectorAll('[data-count]').forEach(function(el){
   if(isNaN(to)) return;
   (function f(t){var p=Math.min(1,(t-t0)/700);el.textContent=(to*(1-Math.pow(1-p,3))).toFixed(dec);if(p<1)requestAnimationFrame(f);})(t0);
 });
+document.querySelectorAll('.dd > .dd-t').forEach(function(t){      // touch screens: first tap opens the menu
+  t.addEventListener('click', function(e){
+    if (window.matchMedia('(hover: none)').matches) { var dd = t.parentNode; if (!dd.classList.contains('open')) { e.preventDefault(); document.querySelectorAll('.dd.open').forEach(function(x){ x.classList.remove('open'); }); dd.classList.add('open'); } }
+  });
+});
+document.addEventListener('click', function(e){ if (!e.target.closest('.dd')) document.querySelectorAll('.dd.open').forEach(function(x){ x.classList.remove('open'); }); });
 document.querySelectorAll('[data-pickall]').forEach(function(master){
   var grp = master.dataset.pickall;
   function boxes(){ return document.querySelectorAll('input.pick[data-grp="' + grp + '"]:not(:disabled)'); }

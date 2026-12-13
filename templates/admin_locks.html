@@ -3,24 +3,25 @@
 {% block content %}
 <div class="page-head"><div><h2>🔐 Requests</h2><span class="muted">Lock requests and certificate exceptions waiting for your decision.</span></div></div>
 <div class="card">
-  <h3>Certificate exceptions waiting ({{ exc|length }})</h3>
+  <h3>🎓 Certificate requests ({{ exc|length }})</h3>
   {% if exc %}
-  <form id="bulkDecide" method="post" action="{{ url_for('admin_cert_bulk') }}"><input type="hidden" name="next" value="{{ url_for('admin_locks') }}"></form>
-  <div class="bulkbar">
-    <label style="display:flex;gap:6px;align-items:center;font-weight:600"><input type="checkbox" class="pickall" data-pickall="exc"> Select all</label>
-    <span class="cnt" id="cnt-exc">0 selected</span>
-    <input type="text" form="bulkDecide" name="note" maxlength="500" placeholder="One reason for all selected (required)">
-    <button form="bulkDecide" name="decision" value="allow" class="btn sm green" onclick="return confirm('Allow a certificate for all selected interns?')">Allow selected</button>
-    <button form="bulkDecide" name="decision" value="deny" class="btn sm danger" onclick="return confirm('Decline the request for all selected interns?')">Decline selected</button>
-  </div>
-  <div class="scroll"><table>
-    <tr><th style="width:34px"></th><th>Intern</th><th>Batch</th><th>Coordinator</th><th>Not eligible because</th><th>Coordinator's reason</th><th>Your decision</th></tr>
-    {% for x in exc %}<tr><td><input type="checkbox" class="pick" data-grp="exc" name="iid" value="{{ x.it.id }}" form="bulkDecide"></td><td><b>{{ x.it.name }}</b><br><span class="muted">{{ x.it.roll_no }}</span></td><td><a href="{{ url_for('admin_batch', bid=x.it.bid) }}">{{ x.it.bname }}</a></td><td>{{ x.it.coord or '—' }}</td>
-      <td>{% for r in x.reasons %}<div>&bull; {{ r }}</div>{% endfor %}</td><td>{{ x.it.cert_reason }}</td>
-      <td><form method="post" action="{{ url_for('admin_cert_decision', iid=x.it.id) }}" class="row" style="flex-wrap:nowrap">
-        <input type="hidden" name="next" value="{{ url_for('admin_locks') }}"><input name="note" placeholder="Your reason" required maxlength="500" style="width:170px">
-        <button name="decision" value="allow" class="btn sm green">Allow</button><button name="decision" value="deny" class="btn sm danger">Decline</button></form></td></tr>{% endfor %}
-  </table></div>{% else %}<p class="empty">No exception request is waiting.</p>{% endif %}
+  <form method="post" action="{{ url_for('admin_cert_decide') }}">
+    <input type="hidden" name="next" value="{{ url_for('admin_locks') }}">
+    <div class="scroll"><table>
+      <tr><th style="width:34px"><input type="checkbox" class="pickall" data-pickall="exc" title="Select all"></th><th>Intern</th><th>Batch</th><th>Not eligible because</th><th>Coordinator's reason</th></tr>
+      {% for x in exc %}<tr><td><input type="checkbox" class="pick" data-grp="exc" name="iid" value="{{ x.it.id }}"></td>
+        <td><b>{{ x.it.name }}</b><br><span class="muted">{{ x.it.roll_no }}</span></td>
+        <td><a href="{{ url_for('admin_batch', bid=x.it.bid) }}">{{ x.it.bname }}</a><br><span class="muted">{{ x.it.coord or '—' }}</span></td>
+        <td>{% for r in x.reasons %}<div>&bull; {{ r }}</div>{% endfor %}</td><td>{{ x.it.cert_reason }}</td></tr>{% endfor %}
+    </table></div>
+    <div class="bulkbar" style="margin:12px 0 0">
+      <span class="cnt" id="cnt-exc">0 selected</span>
+      <input type="text" name="note" maxlength="500" placeholder="Reason (optional)">
+      <button name="decision" value="approve" class="btn sm green">Approve</button>
+      <button name="decision" value="decline" class="btn sm danger">Decline</button>
+    </div>
+  </form>
+  {% else %}<p class="empty">No certificate request is waiting.</p>{% endif %}
 </div>
 <div class="card">
   <h3>Lock requests waiting for your decision ({{ reqs|length }})</h3>
@@ -40,7 +41,7 @@
       <td>{{ r.locked_at.strftime('%d/%m/%Y %I:%M %p') if r.locked_at }}</td><td>{{ r.by_name or '' }}</td><td><a class="btn sm light" href="{{ url_for('admin_batch', bid=r.id) }}">Open</a></td></tr>{% endfor %}
   </table></div>{% else %}<p class="empty">No batch is locked yet.</p>{% endif %}
 </div>
-<div class="card">
+<div class="card" id="log">
   <h3>Activity log</h3>
   {% if log %}<div class="scroll"><table>
     <tr><th>When</th><th>Who</th><th>Action</th><th>Batch</th><th>Note</th></tr>

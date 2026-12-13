@@ -21,7 +21,7 @@
       <p><button class="btn green">Save changes</button></p>
     </form>
   </div>
-  <div class="card">
+  <div class="card" id="pw">
     <h3>Change password</h3>
     <form method="post" class="f" action="{{ url_for('profile_password') }}">
       <label>Current password</label><input name="current" type="password" autocomplete="current-password" required>
