@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "_batch_cards.html" import cards with context %}
+{% block title %}Previous Batches{% endblock %}
+{% block content %}
+<style>
+.f label{display:block;font-size:var(--s13);font-weight:600;color:#33458f;margin:12px 0 4px}.f input,.f select{width:100%}
+.f .file{background:#f7f9ff;border:1.5px dashed #b9c9f5;border-radius:12px;padding:12px;margin-top:10px}.f .file b{font-size:var(--s14)}
+.f .file small{display:block;color:var(--muted);font-size:var(--s12);margin:2px 0 6px;line-height:1.45}
+.cols{font-size:var(--s12);color:var(--muted);line-height:1.6}.cols code{background:#eef2fc;border-radius:5px;padding:0 5px}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}@media(max-width:950px){.two{grid-template-columns:1fr}}
+details.card>summary{cursor:pointer;font-weight:700;font-size:var(--s16)}
+</style>
+<div class="page-head">
+  <div><h2>📦 Previous Batches</h2><span class="muted">Completed batches that have been locked &middot; {{ rows|length }} batch{{ '' if rows|length == 1 else 'es' }}</span></div>
+  <a class="btn" href="#add" onclick="document.getElementById('add').open=true">➕ Add a previous batch</a>
+</div>
+{{ cards(rows, True) }}
+
+<details class="card" id="add" style="margin-top:18px" {{ 'open' if form or not rows }}>
+  <summary>➕ Add a previous batch from its old files</summary>
+  <p class="muted">Upload the Registration data, Assessment data and Evaluation report of a batch that is already finished. It is saved as <b>locked</b> straight away.</p>
+  <div class="two">
+    <form method="post" action="{{ url_for('admin_archive_new') }}" enctype="multipart/form-data" class="f">
+      <label>Batch name *</label><input name="name" value="{{ form.name or '' }}" placeholder="e.g. May 2026 - Batch 1" required>
+      <label>Run by (optional)</label>
+      <select name="coordinator_id"><option value="">Not linked to any coordinator</option>
+        {% for c in coords %}<option value="{{ c.id }}" {{ 'selected' if form.coordinator_id == c.id|string }}>{{ c.name }} ({{ c.username }})</option>{% endfor %}</select>
+      <div class="file"><b>1. Registration data</b><small>The sheet the interns filled when registering.</small><input type="file" name="registration" accept=".xlsx,.xls,.csv"></div>
+      <div class="file"><b>2. Assessment data</b><small>The online assessment responses (scores, answers, report link). Optional.</small><input type="file" name="assessment" accept=".xlsx,.xls,.csv"></div>
+      <div class="file"><b>3. Evaluation report</b><small>The final report with Day 1&hellip;Day n attendance and the marks distribution.</small><input type="file" name="evaluation" accept=".xlsx,.xls,.csv"></div>
+      <label>Assessment Day date <span class="muted">(only if the report shows the words "ASSESSMENT DAY" instead of a date)</span></label>
+      <input type="date" name="assess_date" value="{{ form.assess_date or '' }}">
+      <p><button class="btn green">Import and lock the batch</button></p>
+    </form>
+    <div>
+      <h3>What the files should contain</h3>
+      <p class="cols"><b>Registration:</b> <code>Timestamp</code> <code>Email Address</code> <code>Titles</code> <code>Name</code> <code>Father's / Husband's Name</code> <code>Phone Number (10 Digit)</code> <code>Sex</code> <code>University Roll No</code> <code>College Name</code> <code>University Name</code> <code>Course</code> <code>Branch</code> <code>Year</code> <code>Semester</code> <code>Preferred Project</code> <code>Declaration</code></p>
+      <p class="cols"><b>Assessment:</b> <code>Timestamp</code> <code>Email Address</code> <code>Score</code> <code>Name</code> <code>Roll No</code> <code>College Name</code> <code>Course</code> <code>Branch</code>, then all question columns, then <code>Project Report</code>.</p>
+      <p class="cols"><b>Evaluation report:</b> two heading rows &mdash; <code>Student Details</code>, <code>Day 1 &hellip; Day n</code> (dates in the second row), <code>Marks Distribution</code>.</p>
+      <ul style="line-height:1.7;font-size:var(--s14);padding-left:20px">
+        <li>Registration and evaluation files are matched by <b>Roll No</b>.</li>
+        <li>If anything is wrong, nothing is saved and you see the reason.</li>
+        <li>Wrong result? Open the batch, delete it and import again.</li>
+      </ul>
+    </div>
+  </div>
+</details>
+{% endblock %}

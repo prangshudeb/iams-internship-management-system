@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<style>
+.ag{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(300px,1fr);gap:18px;align-items:start}
+@media(max-width:950px){.ag{grid-template-columns:1fr}}
+.ag .card{margin:0}.f label{display:block;font-size:calc(13px*var(--fs));font-weight:600;color:#33458f;margin:10px 0 4px}.f input{width:100%}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:18px}.stats .card{margin:0;min-width:170px;flex:1}.stats b{font-size:calc(28px*var(--fs));display:block}
+.pill{display:inline-block;padding:2px 10px;border-radius:20px;font-size:calc(12px*var(--fs));font-weight:700}.pill.on{background:#e3f5e8;color:#145c2b}.pill.off{background:#fde8e6;color:#8f2418}
+.hint{font-size:calc(12px*var(--fs));color:#8a97b8;margin-top:4px}
+</style>
+<div class="page-head"><h2>Coordinator accounts</h2><a class="btn light" href="{{ url_for('admin_home') }}">&larr; Programme dashboard</a></div>
+<div class="stats">
+  <div class="card"><b>{{ stats.total }}</b><span class="muted">Coordinators</span></div>
+  <div class="card"><b>{{ stats.active }}</b><span class="muted">Active</span></div>
+  <div class="card"><b>{{ stats.batches }}</b><span class="muted">Batches created by coordinators</span></div>
+</div>
+<div class="ag">
+  <div class="card">
+    <h3>All coordinators</h3>
+    {% if coords %}
+    <div class="scroll"><table>
+      <tr><th>Name</th><th>Username</th><th>Email</th><th>Phone</th><th>Batches</th><th>Last login</th><th>Status</th><th></th></tr>
+      {% for c in coords %}
+      <tr><td><b>{{ c.name }}</b></td><td>{{ c.username }}</td><td>{{ c.email }}</td><td>{{ c.phone }}</td><td>{{ c.n_batches }}</td>
+        <td>{{ c.last_login.strftime('%d/%m/%y %I:%M %p') if c.last_login else 'never' }}{% if c.must_change_password %}<br><span class="muted">password not changed yet</span>{% endif %}</td>
+        <td><span class="pill {{ 'on' if c.is_active else 'off' }}">{{ 'Active' if c.is_active else 'Deactivated' }}</span></td>
+        <td><div class="row">
+          <a class="btn sm light" href="{{ url_for('admin_coord_edit', uid=c.id) }}">Edit</a>
+          <form method="post" action="{{ url_for('admin_coord_toggle', uid=c.id) }}" onsubmit="return confirm('{{ 'Deactivate' if c.is_active else 'Activate' }} this coordinator?')">
+            <button class="btn sm {{ 'danger' if c.is_active else 'green' }}">{{ 'Deactivate' if c.is_active else 'Activate' }}</button></form>
+        </div></td></tr>
+      {% endfor %}
+    </table></div>
+    <p class="muted">Admin manages accounts only. Batches, interns and attendance are handled by each coordinator. Accounts are deactivated, never deleted, so a coordinator's batch data is preserved.</p>
+    {% else %}<p class="muted">No coordinator yet. Create the first one using the form.</p>{% endif %}
+  </div>
+
+  <div class="card">
+    <h3>Create coordinator profile</h3>
+    <form method="post" class="f" action="{{ url_for('admin_coord_new') }}">
+      <label>Full name</label><input name="name" value="{{ form.name }}" required>
+      <label>Email address</label><input name="email" type="email" value="{{ form.email }}" required>
+      <label>Phone number (10 digits)</label><input name="phone" inputmode="numeric" value="{{ form.phone }}" required>
+      <label>Username</label><input name="username" value="{{ form.username }}" required autocomplete="off">
+      <div class="hint">Must be unique across all accounts.</div>
+      <label>Temporary password</label>
+      <div class="row"><input name="password" id="pw" style="flex:1" required autocomplete="off">
+        <button type="button" class="btn sm light" onclick="gen('pw')">Generate</button></div>
+      <div class="hint">At least 8 characters, letters and numbers. The coordinator must change it at first login. Note it down now &mdash; it cannot be shown again.</div>
+      <p><button class="btn green">Create coordinator</button></p>
+    </form>
+  </div>
+</div>
+<script>
+function gen(id){const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz',n='23456789';let p='';
+  const r=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n;
+  for(let i=0;i<8;i++)p+=a[r(a.length)];for(let i=0;i<3;i++)p+=n[r(n.length)];
+  document.getElementById(id).value=p.split('').sort(()=>r(3)-1).join('');}
+</script>
+{% endblock %}

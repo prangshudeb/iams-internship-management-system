@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Requests{% endblock %}
+{% block content %}
+<div class="page-head"><div><h2>🔐 Requests</h2><span class="muted">Lock requests and certificate exceptions waiting for your decision.</span></div></div>
+<div class="card">
+  <h3>🎓 Certificate requests ({{ exc|length }})</h3>
+  {% if exc %}
+  <form method="post" action="{{ url_for('admin_cert_decide') }}">
+    <input type="hidden" name="next" value="{{ url_for('admin_locks') }}">
+    <div class="scroll"><table>
+      <tr><th style="width:34px"><input type="checkbox" class="pickall" data-pickall="exc" title="Select all"></th><th>Intern</th><th>Batch</th><th>Not eligible because</th><th>Coordinator's reason</th></tr>
+      {% for x in exc %}<tr><td>{% if x.it.lstatus == 'locked' %}<span title="Locked batch - reopen it first">🔒</span>{% else %}<input type="checkbox" class="pick" data-grp="exc" name="iid" value="{{ x.it.id }}">{% endif %}</td>
+        <td><b>{{ x.it.name }}</b><br><span class="muted">{{ x.it.roll_no }}</span></td>
+        <td><a href="{{ url_for('admin_batch', bid=x.it.bid) }}">{{ x.it.bname }}</a><br><span class="muted">{{ x.it.coord or '—' }}</span>{% if x.it.lstatus == 'locked' %}<br><span class="pill locked">🔒 Locked - reopen to decide</span>{% endif %}</td>
+        <td>{% for r in x.reasons %}<div>&bull; {{ r }}</div>{% endfor %}</td><td>{{ x.it.cert_reason }}</td></tr>{% endfor %}
+    </table></div>
+    <div class="bulkbar" style="margin:12px 0 0">
+      <span class="cnt" id="cnt-exc">0 selected</span>
+      <input type="text" name="note" maxlength="500" placeholder="Reason (optional)">
+      <button name="decision" value="approve" class="btn sm green">Approve</button>
+      <button name="decision" value="decline" class="btn sm danger">Decline</button>
+    </div>
+  </form>
+  {% else %}<p class="empty">No certificate request is waiting.</p>{% endif %}
+</div>
+<div class="card">
+  <h3>Lock requests waiting for your decision ({{ reqs|length }})</h3>
+  {% if reqs %}<div class="scroll"><table>
+    <tr><th>Batch</th><th>Coordinator</th><th>Interns</th><th>Assessment Day</th><th>Certificates distributed</th><th>Requested</th><th>Note</th><th></th></tr>
+    {% for r in reqs %}<tr><td><b>{{ r.name }}</b></td><td>{{ r.coord or '—' }}</td><td>{{ r.n }}</td>
+      <td>{{ r.last_day.strftime('%d/%m/%Y') if r.last_day }}</td><td>{{ r.certs_distributed_on.strftime('%d/%m/%Y') if r.certs_distributed_on }}</td>
+      <td>{{ r.lock_requested_at.strftime('%d/%m/%y %I:%M %p') if r.lock_requested_at }}</td><td>{{ r.lock_note or '' }}</td>
+      <td><a class="btn sm" href="{{ url_for('admin_batch', bid=r.id) }}">Review</a></td></tr>{% endfor %}
+  </table></div>{% else %}<p class="empty">No request is waiting. 🎉</p>{% endif %}
+</div>
+<div class="card">
+  <h3>Recently locked</h3>
+  {% if locked %}<div class="scroll"><table>
+    <tr><th>Batch</th><th>Coordinator</th><th>Interns</th><th>Locked on</th><th>By</th><th></th></tr>
+    {% for r in locked %}<tr><td><b>{{ r.name }}</b>{% if r.is_archive %} <span class="pill archive">📦 Previous</span>{% endif %}</td><td>{{ r.coord or '—' }}</td><td>{{ r.n }}</td>
+      <td>{{ r.locked_at.strftime('%d/%m/%Y %I:%M %p') if r.locked_at }}</td><td>{{ r.by_name or '' }}</td><td><a class="btn sm light" href="{{ url_for('admin_batch', bid=r.id) }}">Open</a></td></tr>{% endfor %}
+  </table></div>{% else %}<p class="empty">No batch is locked yet.</p>{% endif %}
+</div>
+<div class="card" id="log">
+  <h3>Activity log</h3>
+  {% if log %}<div class="scroll"><table>
+    <tr><th>When</th><th>Who</th><th>Action</th><th>Batch</th><th>Note</th></tr>
+    {% for l in log %}<tr><td>{{ l.at.strftime('%d/%m/%y %I:%M %p') }}</td><td>{{ l.user_name }}</td>
+      <td><span class="pill {{ 'locked' if l.action in ('locked','archive_added') else 'requested' if l.action == 'lock_requested' else 'off' if l.action == 'batch_deleted' else 'Completed' }}">{{ l.action.replace('_', ' ') }}</span></td>
+      <td>{{ l.batch_name or '' }}</td><td>{{ l.note or '' }}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="empty">Nothing recorded yet.</p>{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ d.batch.name }}{% endblock %}
+{% block content %}
+<script src="{{ url_for('static', filename='charts.js') }}"></script>
+{% set s = d.summary %}
+<style>.g2{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));margin-bottom:18px}.g2 .card{margin:0}</style>
+{% set b = d.batch %}
+<style>.lockbar{border-radius:14px;padding:14px 18px;margin-bottom:16px;font-size:var(--s14);line-height:1.6;background:#ece8ff;color:#3b2a8f;border:1px solid #d6ccff}
+.lockbar.warn{background:#fff3d6;color:#7a5600;border-color:#f3dc9b}.lockbar.open{background:#eef2fc;color:#33458f;border-color:#dbe5fb}
+.dz textarea,.dz input[type=text]{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.two{grid-template-columns:1fr}}</style>
+<div class="page-head">
+  <div><a class="muted" href="{{ url_for('admin_home') }}" style="text-decoration:none">&larr; Programme dashboard</a>
+    <h2 style="margin-top:4px">{{ b.name }} <span class="pill {{ d.status }}" style="vertical-align:middle">{{ d.status }}</span>
+      {% if b.lock_status != 'open' %}<span class="pill {{ b.lock_status }}" style="vertical-align:middle">{{ '🔒 Locked' if b.lock_status == 'locked' else '⏳ Lock requested' }}</span>{% endif %}
+      {% if b.is_archive %}<span class="pill archive" style="vertical-align:middle">📦 Previous batch</span>{% endif %}</h2>
+    <span class="muted">Coordinator: <b>{{ b.coord or '(not linked)' }}</b> &middot; read-only view</span></div>
+  <div class="row"><a class="btn light" href="{{ url_for('admin_batch_certificates', bid=b.id) }}">🎓 Certificate list</a><a class="btn green" href="{{ url_for('admin_batch_export', bid=b.id) }}">⬇ Export Excel Report</a></div>
+</div>
+
+{% if b.lock_status == 'requested' %}
+<div class="lockbar warn">
+  <b>⏳ Lock request from {{ b.requested_by_name or b.coord or 'the coordinator' }}</b>{% if b.lock_requested_at %} &middot; {{ b.lock_requested_at.strftime('%d/%m/%Y %I:%M %p') }}{% endif %}<br>
+  Certificates distributed on <b>{{ b.certs_distributed_on.strftime('%d/%m/%Y') if b.certs_distributed_on }}</b>. Internship days held: <b>{{ d.held }} / {{ d.days }}</b>.
+  The coordinator confirmed that the <b>assessment is over</b>{% if b.assessment_over_at %} ({{ b.assessment_over_at.strftime('%d/%m/%Y') }}){% endif %}.<br>Certificates: <b>{{ d.cs.will_get }}</b> will get one ({{ d.cs.allowed }} allowed by you) &middot; <b>{{ d.cs.not_eligible }}</b> not eligible &middot; <b>{{ d.cs.rescheduled }}</b> rescheduled &middot; <b>{{ d.cs.pending }}</b> marks missing.
+  {% if b.lock_note %}<br>Coordinator's note: <i>{{ b.lock_note }}</i>{% endif %}
+  <div class="two" style="margin-top:12px">
+    <form method="post" action="{{ url_for('admin_lock_finalise', bid=b.id) }}" onsubmit="return confirm('Lock this batch? Coordinators will no longer be able to change it.')">
+      <button class="btn green">🔒 Finalise the lock</button></form>
+    <form method="post" action="{{ url_for('admin_lock_return', bid=b.id) }}" class="dz row" style="flex-wrap:nowrap">
+      <input type="text" name="note" placeholder="Reason for returning the request" required><button class="btn danger">Return</button></form>
+  </div>
+</div>
+{% elif b.lock_status == 'locked' %}
+<div class="lockbar" id="reopen">🔒 <b>Locked</b>{% if b.locked_at %} on {{ b.locked_at.strftime('%d/%m/%Y %I:%M %p') }}{% endif %}{% if b.locked_by_name %} by {{ b.locked_by_name }}{% endif %}.
+  Nobody can change this batch &mdash; including approving or declining certificates &mdash; until you <b>reopen</b> it.
+  <form method="post" action="{{ url_for('admin_unlock', bid=b.id) }}" class="dz row" style="flex-wrap:nowrap;margin-top:10px" onsubmit="return confirm('Reopen this batch for editing?')">
+    <input type="text" name="note" placeholder="Reason for reopening" required><button class="btn light">Reopen</button></form></div>
+{% else %}
+<div class="lockbar open">This batch is open. The coordinator has not requested a lock yet.{% if b.review_note %} <br>Last note to the coordinator: <i>{{ b.review_note }}</i>{% endif %}</div>
+{% endif %}
+
+<div class="kpis">
+  <div class="kpi" style="--c:#7b61ff"><div class="ic">🎓</div><b>{{ d.interns|length }}</b><span>Interns</span></div>
+  <div class="kpi" style="--c:#0aa5a5"><div class="ic">📅</div><b>{{ d.held }}<small style="display:inline;font-size:var(--s16)"> / {{ d.days }}</small></b><span>Days held</span></div>
+  <div class="kpi" style="--c:#2f8f55"><div class="ic">✅</div><b>{{ (d.avg ~ '%') if d.avg is not none else '–' }}</b><span>Average attendance</span><small>below {{ low_limit }}% needs attention</small></div>
+  <div class="kpi" style="--c:#f0a020"><div class="ic">📊</div><b>{{ (s.avg_pct ~ '%') if s and s.avg_pct is not none else '–' }}</b><span>Avg. assessment score</span><small>{{ s.n_submitted if s else 0 }} submitted &middot; pass rate {{ (s.pass_rate ~ '%') if s and s.pass_rate is not none else '–' }}</small></div>
+  <div class="kpi" style="--c:#1b7f3b"><div class="ic">🎓</div><b>{{ d.cs.will_get }}</b><span>Will get a certificate</span><small>{{ d.cs.not_eligible }} not eligible &middot; {{ d.cs.allowed }} allowed by you</small></div>
+  <div class="kpi" style="--c:#d9534f"><div class="ic">📎</div><b>{{ d.with_report }}</b><span>Reports received</span></div>
+</div>
+<div class="g2">
+  <div class="card"><h3>Attendance by day</h3><div id="days"></div></div>
+  <div class="card"><h3>Assessment score distribution</h3><div id="hist"></div>
+    {% if s and s.tstats %}<h3 style="margin-top:14px">Topic-wise performance</h3><div id="topics"></div>{% endif %}</div>
+</div>
+<div class="card">
+  <h3>Interns <span class="muted">(contact details are not shown to the Authority)</span></h3>
+  <div class="scroll"><table>
+    <tr><th>#</th><th>Name</th><th>Roll No</th><th>College / Institute</th><th>Sex</th><th>Course / Branch</th><th>Preferred project</th><th>Present</th><th>Attendance</th><th>Assessment</th><th>Final marks</th><th>Report</th><th>Certificate</th></tr>
+    {% for r in d.interns %}
+    <tr><td>{{ loop.index }}</td><td><b>{{ r.name }}</b></td><td>{{ r.roll }}</td><td>{{ r.college }}</td><td>{{ r.sex or '' }}</td><td>{{ r.course }} {{ r.branch }}</td><td>{{ r.project or '' }}</td>
+      <td>{{ r.present }} / {{ r.held }}</td>
+      <td style="min-width:120px">{% if r.pct is not none %}<div class="bar {{ 'ok' if r.pct >= low_limit else 'low' }}"><i style="width:{{ r.pct }}%"></i></div><b>{{ r.pct }}%</b>{% else %}–{% endif %}</td>
+      <td>{{ (r.score|int|string ~ ' (' ~ r.spct ~ '%)') if r.score is not none else '–' }}</td>
+      <td>{{ r.final if r.final is not none else '–' }}</td><td>{{ '✔' if r.report else '–' }}</td>
+      <td><span class="pill {{ 'pass' if r.state in ('eligible', 'allowed') else 'fail' if r.state == 'not_eligible' else 'requested' if r.state == 'rescheduled' else 'Setup' }}">{{ {'eligible': 'Eligible', 'allowed': 'Allowed', 'not_eligible': 'Not eligible', 'rescheduled': 'Rescheduled', 'pending': 'Marks missing'}[r.state] }}</span>
+      </td></tr>
+    {% else %}<tr><td colspan="13" class="empty">No interns uploaded yet.</td></tr>{% endfor %}
+  </table></div>
+</div>
+<div class="card">
+  <h3>🎓 Certificates</h3>
+  <p class="muted" style="margin-top:0">A certificate needs: appeared in the assessment &bull; project report submitted &bull; attendance of at least {{ min_att|int }}%.
+    {% if b.lock_status == 'locked' %}<b>🔒 This batch is locked.</b> Certificates cannot be approved or declined until you <a href="#reopen">reopen the batch</a>.
+    {% else %}You can <b>approve</b> an exception for anyone who is not eligible, or <b>decline</b> a request (declining someone already approved takes the permission back).{% endif %}</p>
+  {% set list = d.interns|selectattr('state', 'in', ['not_eligible', 'allowed'])|list %}
+  {% if list %}
+  {% set frozen_ = b.lock_status == 'locked' %}
+  <form method="post" action="{{ url_for('admin_cert_decide') }}">
+    <input type="hidden" name="next" value="{{ url_for('admin_batch', bid=b.id) }}">
+    <div class="scroll"><table>
+      <tr><th style="width:34px">{% if not frozen_ %}<input type="checkbox" class="pickall" data-pickall="dec" title="Select all">{% endif %}</th><th>Intern</th><th>Attendance</th><th>Why not eligible</th><th>Coordinator's reason</th><th>Status</th></tr>
+      {% for r in list %}<tr><td>{% if not frozen_ %}<input type="checkbox" class="pick" data-grp="dec" name="iid" value="{{ r.iid }}">{% endif %}</td>
+        <td><b>{{ r.name }}</b><br><span class="muted">{{ r.roll }}</span></td><td>{{ (r.pct ~ '%') if r.pct is not none else '–' }}</td>
+        <td>{% for x in r.reasons %}<div>&bull; {{ x }}</div>{% endfor %}</td><td>{{ r.cert_reason or '' }}</td>
+        <td>{% if r.state == 'allowed' %}<span class="pill pass">Approved</span>{% elif r.cert_exception == 'requested' %}<span class="pill requested">Waiting for you</span>{% elif r.cert_exception == 'denied' %}<span class="pill fail">Declined</span>{% else %}<span class="pill fail">Not eligible</span>{% endif %}
+          {% if r.cert_decision %}<div class="muted">{{ r.cert_decision }}</div>{% endif %}</td></tr>{% endfor %}
+    </table></div>
+    {% if not frozen_ %}<div class="bulkbar" style="margin:12px 0 0">
+      <span class="cnt" id="cnt-dec">0 selected</span>
+      <input type="text" name="note" maxlength="500" placeholder="Reason (optional)">
+      <button name="decision" value="approve" class="btn sm green">Approve</button>
+      <button name="decision" value="decline" class="btn sm danger">Decline</button>
+    </div>{% endif %}
+  </form>
+  {% else %}<p class="empty">Everyone is eligible, or still pending.</p>{% endif %}
+</div>
+<div class="card dz" style="border-color:#f5cdc8">
+  <h3>Delete this batch</h3>
+  <p class="muted" style="margin-top:0">Only the Authority can delete a batch. All interns, attendance, assessment data and marks of this batch will be removed permanently. Export the Excel report first if you want to keep a copy.</p>
+  <form method="post" action="{{ url_for('admin_batch_delete', bid=b.id) }}" class="row" style="flex-wrap:nowrap" onsubmit="return confirm('Delete this batch permanently?')">
+    <input type="text" name="confirm" placeholder="Type the batch name to confirm: {{ b.name }}" required autocomplete="off"><button class="btn danger">Delete batch</button></form>
+</div>
+<script>
+const CH = {{ d.chart|tojson }};
+IAMS.bars(document.getElementById('days'), CH.map(function(c){return {label:c.label.replace('Day ','D'),sub:c.date,value:c.pct,text:Math.round(c.pct)+'%',tip:c.label+' ('+c.date+'): '+c.present+'/'+c.total+' present'};}), {max:100, empty:'No day has been held yet.'});
+IAMS.hist(document.getElementById('hist'), {{ (s.bins if s else [0,0,0,0,0,0,0,0,0,0])|tojson }});
+{% if s and s.tstats %}IAMS.hbars(document.getElementById('topics'), {{ s.tstats|tojson }}.map(function(t){return {label:t.name,value:t.pct,text:t.pct+'%'};}));{% endif %}
+</script>
+{% endblock %}

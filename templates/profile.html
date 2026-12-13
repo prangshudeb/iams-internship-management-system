@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block content %}
+<style>.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}.pg .card{margin:0}
+.f label{display:block;font-size:calc(13px*var(--fs));font-weight:600;color:#33458f;margin:12px 0 4px}.f input{width:100%}
+.meta{display:flex;gap:18px;flex-wrap:wrap;font-size:calc(13px*var(--fs));color:#6b7a9c;margin-bottom:6px}.hint{font-size:calc(12px*var(--fs));color:#8a97b8;margin-top:4px}</style>
+<h2>My Profile</h2>
+{% if u.must_change_password %}<div class="flash error">Your password is temporary. Please set a new password below before using the system.</div>{% endif %}
+<div class="pg">
+  <div class="card">
+    <h3>Personal details</h3>
+    <div class="meta"><span>Role: <b>{{ 'Authority' if u.role == 'superadmin' else 'Coordinator' }}</b></span>
+      <span>Member since: <b>{{ u.created_at.strftime('%d/%m/%Y') }}</b></span>
+      {% if u.last_login %}<span>Last login: <b>{{ u.last_login.strftime('%d/%m/%Y %I:%M %p') }}</b></span>{% endif %}</div>
+    <form method="post" class="f" action="{{ url_for('profile') }}">
+      <label>Full name</label><input name="name" value="{{ form.name }}" required>
+      <label>Email address</label><input name="email" type="email" value="{{ form.email }}" required>
+      <label>Phone number (10 digits)</label><input name="phone" inputmode="numeric" value="{{ form.phone }}" required>
+      <label>Username</label><input name="username" value="{{ form.username }}" required autocomplete="off">
+      <div class="hint">4-30 characters: letters, numbers, dot, underscore, hyphen. Must be unique &mdash; no two accounts can share a username. Use this to log in next time.</div>
+      <p><button class="btn green">Save changes</button></p>
+    </form>
+  </div>
+  <div class="card" id="pw">
+    <h3>Change password</h3>
+    <form method="post" class="f" action="{{ url_for('profile_password') }}">
+      <label>Current password</label><input name="current" type="password" autocomplete="current-password" required>
+      <label>New password</label><input name="new" type="password" autocomplete="new-password" required>
+      <label>Confirm new password</label><input name="confirm" type="password" autocomplete="new-password" required>
+      <div class="hint">At least 8 characters, with letters and numbers.</div>
+      <p><button class="btn">Update password</button></p>
+    </form>
+  </div>
+</div>
+{% endblock %}
