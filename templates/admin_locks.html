@@ -9,9 +9,9 @@
     <input type="hidden" name="next" value="{{ url_for('admin_locks') }}">
     <div class="scroll"><table>
       <tr><th style="width:34px"><input type="checkbox" class="pickall" data-pickall="exc" title="Select all"></th><th>Intern</th><th>Batch</th><th>Not eligible because</th><th>Coordinator's reason</th></tr>
-      {% for x in exc %}<tr><td><input type="checkbox" class="pick" data-grp="exc" name="iid" value="{{ x.it.id }}"></td>
+      {% for x in exc %}<tr><td>{% if x.it.lstatus == 'locked' %}<span title="Locked batch - reopen it first">🔒</span>{% else %}<input type="checkbox" class="pick" data-grp="exc" name="iid" value="{{ x.it.id }}">{% endif %}</td>
         <td><b>{{ x.it.name }}</b><br><span class="muted">{{ x.it.roll_no }}</span></td>
-        <td><a href="{{ url_for('admin_batch', bid=x.it.bid) }}">{{ x.it.bname }}</a><br><span class="muted">{{ x.it.coord or '—' }}</span></td>
+        <td><a href="{{ url_for('admin_batch', bid=x.it.bid) }}">{{ x.it.bname }}</a><br><span class="muted">{{ x.it.coord or '—' }}</span>{% if x.it.lstatus == 'locked' %}<br><span class="pill locked">🔒 Locked - reopen to decide</span>{% endif %}</td>
         <td>{% for r in x.reasons %}<div>&bull; {{ r }}</div>{% endfor %}</td><td>{{ x.it.cert_reason }}</td></tr>{% endfor %}
     </table></div>
     <div class="bulkbar" style="margin:12px 0 0">

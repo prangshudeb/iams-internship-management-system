@@ -1104,7 +1104,7 @@ def admin_locks():
         "WHERE b.lock_status='locked' ORDER BY b.locked_at DESC LIMIT 15")
     log = db.query("SELECT * FROM audit_log ORDER BY id DESC LIMIT 40")
     exc = []
-    pend = db.query("SELECT i.*, b.name AS bname, b.id AS bid, u.name AS coord FROM interns i JOIN batches b ON b.id=i.batch_id "
+    pend = db.query("SELECT i.*, b.name AS bname, b.id AS bid, b.lock_status AS lstatus, u.name AS coord FROM interns i JOIN batches b ON b.id=i.batch_id "
                     "LEFT JOIN users u ON u.id=b.coordinator_id WHERE i.cert_exception='requested' ORDER BY b.id, i.name")
     cache = {}
     for it in pend:
@@ -1203,10 +1203,13 @@ def admin_cert_decide():
         flash("Tick at least one intern first.", "error")
         return redirect(back)
     note = note or ("Approved by the Authority" if decision == "approve" else "Declined by the Authority")
-    rows = db.query("SELECT i.id, i.batch_id, i.name, i.roll_no, b.name AS bname FROM interns i JOIN batches b ON b.id=i.batch_id "
+    rows = db.query("SELECT i.id, i.batch_id, i.name, i.roll_no, b.name AS bname, b.lock_status FROM interns i JOIN batches b ON b.id=i.batch_id "
                     f"WHERE i.id IN ({','.join(['%s'] * len(ids))})", tuple(ids))
-    evs, done, by_batch = {}, [], {}
+    evs, done, by_batch, locked = {}, [], {}, 0
     for r in rows:
+        if r["lock_status"] == "locked":      # a locked batch is frozen for everyone until the Authority reopens it
+            locked += 1
+            continue
         if r["batch_id"] not in evs:
             evs[r["batch_id"]] = {e["it"]["id"]: e for e in certs.batch_eval(r["batch_id"])}
         e = evs[r["batch_id"]].get(r["id"])
@@ -1226,9 +1229,13 @@ def admin_cert_decide():
     for bid, info in by_batch.items():
         audit("cert_allowed" if decision == "approve" else "cert_denied", dict(id=bid, name=info["name"]),
               f"{len(info['rows'])} intern(s): {_names(info['rows'])} - {note}")
-    skipped = len(ids) - len(done)
+    skipped = len(ids) - len(done) - locked
+    if locked and not done:
+        flash("This batch is locked. Reopen it first, then you can approve or decline certificates.", "error")
+        return redirect(back)
     flash(f"{len(done)} certificate request(s) {'approved' if decision == 'approve' else 'declined'}."
-          + (f" {skipped} skipped (nothing to {'approve' if decision == 'approve' else 'decline'} for them)." if skipped else ""),
+          + (f" {skipped} skipped (nothing to {'approve' if decision == 'approve' else 'decline'} for them)." if skipped > 0 else "")
+          + (f" {locked} not changed because their batch is locked (reopen it first)." if locked else ""),
           "ok" if done else "error")
     return redirect(back)
 
